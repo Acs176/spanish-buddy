@@ -184,7 +184,6 @@ button.ticket:active:not(:disabled) { transform: translateY(2px) rotate(-.4deg);
 /* the card screen fits the phone with the ticket above: the card gives up height, its faces scroll */
 .ride-screen { height: 100dvh; min-height: 0; }
 .ride-screen .flip { min-height: 200px; }
-.home-learned { margin-top: -4px; text-align: center; color: var(--muted); font: italic 14px ui-serif, "New York", Georgia, serif; }
 .setting select { flex: 0 0 auto; padding: 12px; border: 2px solid var(--blue); border-radius: 8px; background: var(--card); color: var(--ink); font: 700 16px system-ui, sans-serif; }
 .entry { text-align: left; font-family: ui-serif, "New York", Georgia, serif; font-size: 17px; line-height: 1.5; }
 .wotd .speak {
@@ -778,7 +777,7 @@ button.postcard:active { transform: rotate(var(--tilt)) translateY(3px); }
 .story-item .de { font: italic 16px ui-serif, "New York", "Iowan Old Style", Georgia, serif; }
 
 /* the home tile opens the trophy room */
-.trophy-door { padding: 0; border: 0; background: none; cursor: pointer; flex: none; }
+.trophy-door { padding: 0; border: 0; background: none; cursor: pointer; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .trophy-door:focus-visible { outline: 3px solid var(--yellow); outline-offset: 6px; border-radius: 12px; }
 
 /* the trophy room (Mosaic.jsx): a faintly tiled wall, an azulejo street sign, one walnut display cabinet */

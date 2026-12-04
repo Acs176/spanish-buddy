@@ -5,7 +5,7 @@ import Postcards, { hasUnread } from "./Postcards.jsx";
 import Verbs, { kilnReady, verbCount } from "./Verbs.jsx";
 import Stories, { storyNew, markRead, StoryCard } from "./Story.jsx";
 import Posesivos from "./Posesivos.jsx";
-import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies } from "./Mosaic.jsx";
+import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies, BrassDefs, Plaque } from "./Mosaic.jsx";
 import { Welcome, Tour, NEWS, nextNews, markSeen } from "./Welcome.jsx";
 import { play, soundOn, setSound } from "./sound.js";
 import { startMusic, stopMusic, musicOn, setMusic, rasgueo } from "./music.js";
@@ -291,7 +291,7 @@ function Home({ words, progress, go, stories, calm, read }) {
   const story = !wotd && fresh.story ? stories.at(-1) : null;
   const next = !wotd && !story ? nextNew(words, progress) : null;
   const due = dueCount(words, progress);
-  const { learned, total } = countLearned(words, progress);
+  const { learned } = countLearned(words, progress);
   const toNext = (MILESTONES[reached(learned)] ?? learned) - learned;
   const [unlock, setUnlock] = useState(() => unseen(learned)); // a new milestone on the tile: its unlock screen, once
   const [talking, setTalking] = useState(false);
@@ -338,11 +338,16 @@ function Home({ words, progress, go, stories, calm, read }) {
           <p className="entry">Alle deine Wörter sind schon in den Karteikarten. Das nächste kommt bald von Adrián. 💛</p>
         </section>}
       <div className="progress">
-        <button className="trophy-door" onClick={() => go("trophies")} aria-label="Trophäenraum öffnen"><Mosaic learned={learned} size={104} /></button>
+        {/* the tile with a brass plaque under it, as in a museum: how many words until its next pattern */}
+        <button className="trophy-door" onClick={() => go("trophies")}
+          aria-label={`Trophäenraum öffnen. ${learned} Wörter gelernt${toNext > 0 ? `, noch ${toNext} bis zum nächsten Muster` : ""}`}>
+          <Mosaic learned={learned} size={104} />
+          <BrassDefs />
+          <Plaque size={1.17}>{toNext > 0 ? `noch ${toNext} ${toNext === 1 ? "Wort" : "Wörter"}` : `${learned} Wörter`}</Plaque>
+        </button>
         {/* today's goal as a train ticket, never the whole backlog: srs.js holds the rest back for the coming days */}
         <Ticket route={routeFor()} t={trip(words, progress)} onClick={() => go("ride")} />
       </div>
-      <p className="home-learned">{learned} von {total} Wörtern gelernt{toNext > 0 && ` · noch ${toNext} bis zum nächsten Muster`}</p>
       <nav className="tabs">
         {[
           // baraja española: a fanned deck, espadas, copas
