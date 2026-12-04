@@ -340,13 +340,13 @@ function Home({ words, progress, go, stories, calm, read }) {
           <p className="entry">Alle deine Wörter sind schon in den Karteikarten. Das nächste kommt bald von Adrián. 💛</p>
         </section>}
       <div className="progress">
-        {/* the tile, and under it a hairline of the way to its next pattern with how many words are left */}
+        {/* the tile, and under it a hairline of the way to its next pattern: words learned / words for the next one */}
         <button className="trophy-door" onClick={() => go("trophies")}
           aria-label={`Trophäenraum öffnen. ${learned} Wörter gelernt${toNext > 0 ? `, noch ${toNext} bis zum nächsten Muster` : ""}`}>
           <Mosaic learned={learned} size={104} />
           <span className="door-next" style={{ "--p": toPattern }} aria-hidden="true">
             <i />
-            {toNext > 0 ? <span><b>noch {toNext}</b> bis zum nächsten Muster</span> : <span><b>{learned}</b> Wörter, alle Muster</span>}
+            <span><b>{learned}</b>{to && <small>/{to}</small>}</span>
           </span>
         </button>
         {/* today's goal as a train ticket, never the whole backlog: srs.js holds the rest back for the coming days */}
