@@ -1,8 +1,8 @@
 // run: node src/srs.test.mjs
 import assert from "node:assert/strict";
-import { schedule, pickNext, dueCount, wait, stage, fromLeitner, today, check, difficulty, pickHard, miss, knownCard } from "./srs.js";
+import { schedule, pickNext, dueCount, wait, stage, fromLeitner, today, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, nextNew, minutes } from "./srs.js";
 
-const now = Date.UTC(2026, 9, 17, 12), day = today(now), MIN = 6e4;
+const now = Date.UTC(2026, 9, 17, 12), day = today(now), MIN = 6e4, DAY_MS = 864e5;
 const rev = (ivl, ease = 2.5) => ({ st: "review", ivl, ease, lapses: 0, due: day, seen: 0 });
 
 // new card: Good, Good graduates to 1 day; Easy jumps straight to 4 days
@@ -111,3 +111,45 @@ assert.equal(pickHard([easy, hard], () => 1, 5).length, 2);
   assert.equal(dueCount(ws, { "sí": k, "sí:p": k }, now, day), 1); // only hoy, still new
 }
 console.log("basics ok");
+
+// the daily goal: a backlog of 60 overdue reviews comes back as 25, 25 and 10 over three days, oldest first
+{
+  const ws = Array.from({ length: 60 }, (_, i) => ({ id: "b" + i }));
+  // interval 1, so Good gives 3 days: no production card unlocks to share the goal
+  let cs = Object.fromEntries(ws.map((w, i) => [w.id, { ...rev(1), due: day - 60 + i }]));
+  const left = [];
+  for (let d = day; d < day + 3; d++) {
+    const t = now + (d - day) * DAY_MS;
+    left.push(dueCount(ws, cs, t, d));
+    for (let it = pickNext(ws, cs, t, d); it; it = pickNext(ws, cs, t, d)) cs = { ...cs, [it.key]: schedule(cs[it.key], 3, t, d) };
+  }
+  assert.deepEqual(left, [GOAL, GOAL, 60 - 2 * GOAL]);
+  // the oldest overdue card is the first one shown
+  assert.equal(pickNext(ws, Object.fromEntries(ws.map((w, i) => [w.id, { ...rev(5), due: day - i }])), now, day).key, "b59");
+}
+{
+  const ws = Array.from({ length: 40 }, (_, i) => ({ id: "g" + i }));
+  const overdue = Object.fromEntries(ws.map(w => [w.id, { ...rev(5), due: day - 3 }]));
+  const done = n => Object.fromEntries(ws.map((w, i) => [w.id, i < n ? { ...rev(12), due: day + 12, last: day } : overdue[w.id]]));
+  assert.equal(dueCount(ws, overdue, now, day), GOAL);
+  assert.equal(dueCount(ws, done(10), now, day), GOAL - 10); // what she did today counts
+  assert.equal(doneToday(done(10), day), 10);
+  assert.equal(dueCount(ws, done(GOAL), now, day), 0); // goal reached: nothing more today
+  // a card in its learning steps still comes back after the goal is reached
+  const relearn = { ...done(GOAL), g39: { st: "learn", step: 0, ease: 2.3, lapses: 1, ivl: 1, due: now, seen: 0, last: day } };
+  assert.equal(pickNext(ws, relearn, now, day).key, "g39");
+  // reviews first, then new words, all inside the goal
+  const mixed = [...ws.slice(0, 20), ...Array.from({ length: 20 }, (_, i) => ({ id: "n" + i }))];
+  const q = Object.fromEntries(ws.slice(0, 20).map(w => [w.id, overdue[w.id]]));
+  assert.equal(dueCount(mixed, q, now, day), GOAL);
+  // a topic's deck shares the goal with the rest
+  assert.equal(dueCount(ws.slice(30), done(GOAL), now, day), 0);
+  // basic words sorted as known today don't use up the goal
+  const k = knownCard(day);
+  assert.equal(doneToday({ a: k, "a:p": k }, day), 0);
+}
+// the next word she hasn't started: Adrián's first, then the basics; none when all are started
+assert.equal(nextNew([{ id: "sí", basic: true }, { id: "hoy" }, { id: "ya" }], { ya: rev(3) }).id, "hoy");
+assert.equal(nextNew([{ id: "ya" }], { ya: rev(3) }), undefined);
+assert.deepEqual([minutes(25), minutes(1), minutes(0)], [4, 1, 1]);
+console.log("goal ok");

@@ -9,7 +9,7 @@ import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies } from "./Mosaic.
 import { Welcome, Tour, NEWS, nextNews, markSeen } from "./Welcome.jsx";
 import { play, soundOn, setSound } from "./sound.js";
 import { startMusic, stopMusic, musicOn, setMusic, rasgueo } from "./music.js";
-import { schedule, pickNext, dueCount, wait, stage, fromLeitner, check, difficulty, pickHard, miss, knownCard } from "./srs.js";
+import { schedule, pickNext, dueCount, wait, stage, fromLeitner, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, minutes, nextNew } from "./srs.js";
 import Basics from "./Basics.jsx";
 import { get, set, logAnswer, addWord, waitingWords, auth, call, connect, pending, onPending, flush, restored, cachedData, fetchData, backupText } from "./store.js";
 
@@ -340,7 +340,12 @@ function Home({ words, progress, go, stories, calm }) {
       </section>}
       <div className="progress">
         <button className="trophy-door" onClick={() => go("trophies")} aria-label="Trophäenraum öffnen"><Mosaic learned={learned} /></button>
-        <p><b>{due} fällig</b><span>{learned} von {total} Wörtern gelernt</span>{toNext > 0 && <small>noch {toNext} bis zum nächsten Muster</small>}</p>
+        <p>
+          {/* today's goal, never the whole backlog: srs.js holds the rest back for the coming days */}
+          <b>{due ? `${due} ${due === 1 ? "Karte" : "Karten"} heute` : doneToday(progress) ? "Geschafft! ✓" : "Alles erledigt"}</b>
+          <span>{due ? `etwa ${minutes(due)} Min · ` : doneToday(progress) ? "Tagesziel erreicht · " : ""}{learned} von {total} Wörtern gelernt</span>
+          {toNext > 0 && <small>noch {toNext} bis zum nächsten Muster</small>}
+        </p>
       </div>
       <nav className="tabs">
         {[
@@ -404,7 +409,7 @@ function Flashcards({ words, progress, review, done }) {
   if (!it) return (
     <div className="screen center">
       <Top done={done} />
-      <Duo adrian="happy" angela="happy" say={answered ? "¡Genial! Alles wiederholt!" : "Heute ist nichts fällig. ¡Hasta mañana!"} />
+      <Duo adrian="happy" angela="happy" say={!answered ? "Heute ist nichts mehr fällig. ¡Hasta mañana!" : doneToday(progress) >= GOAL ? "¡Tagesziel geschafft! ¡Hasta mañana!" : "¡Genial! Alles wiederholt!"} />
       <button className="btn primary" onClick={done}>Weiter</button>
     </div>
   );
@@ -488,7 +493,7 @@ function TopicWall({ words, progress, review, done }) {
       <Top done={done} />
       <h2 className="title">Karteikarten</h2>
       <Orn />
-      <button className="btn primary" onClick={() => setTopic("all")}>Alles mischen · {due} fällig</button>
+      <button className="btn primary" onClick={() => setTopic("all")}>Alles mischen · {due} für heute</button>
       <div className="wall">
         {TOPICS.map(([id, es, de, icon]) => {
           const ws = words.filter(w => w.topic === id);

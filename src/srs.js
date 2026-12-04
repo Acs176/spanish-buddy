@@ -7,10 +7,13 @@
 // production (German -> Spanish, key = word id + ":p"). The production card only appears once the recognition card
 // has settled, and the two never show on the same day. A card that does not exist yet is "new".
 // Ratings: 1 Again, 2 Hard, 3 Good, 4 Easy.
-// ponytail: no fuzz, no overdue bonus, no review-per-day cap; add them if the deck grows past a few hundred words.
+// The daily goal: reviews and new cards together stop at GOAL cards answered today, oldest overdue first, so a backlog
+// after a break comes back over a few days instead of as one wall. Cards in their learning steps are never held back.
+// ponytail: no fuzz, no overdue bonus.
 const MIN = 6e4, DAY = 864e5;
 const LEARN = [1, 10], RELEARN = [10]; // minutes
 const NEW_PER_DAY = 20, PROD_PER_DAY = 10, LEARN_AHEAD = 20; // LEARN_AHEAD: minutes
+export const GOAL = 25;
 const UNLOCK_IVL = 4; // days: the production card appears when the recognition card reaches this interval
 const PROD = ":p";
 
@@ -56,12 +59,23 @@ function queues(words, cards, now, day) {
   const newToday = dir => all.filter(i => i.dir === dir && cards[i.key]?.seen === day).length;
   // basic words she didn't know yet (Basics.jsx) wait behind Adrián's words
   const fresh = (dir, cap) => open.filter(i => i.dir === dir && !cards[i.key]).sort((a, b) => !!a.w.basic - !!b.w.basic).slice(0, Math.max(0, cap - newToday(dir)));
+  // the goal counts every card answered today, in any topic: a topic's deck shares it with "Alles mischen"
+  const left = Math.max(0, GOAL - doneToday(cards, day));
+  const rev = open.filter(i => cards[i.key]?.st === "review" && cards[i.key].due <= day).sort(byDue).slice(0, left);
   return {
     learn: open.filter(i => cards[i.key]?.st === "learn" && cards[i.key].due <= now + LEARN_AHEAD * MIN).sort(byDue),
-    rev: open.filter(i => cards[i.key]?.st === "review" && cards[i.key].due <= day).sort(byDue),
-    fresh: [...fresh("rec", NEW_PER_DAY), ...fresh("prod", PROD_PER_DAY)], // oldest words first, like Anki
+    rev,
+    fresh: [...fresh("rec", NEW_PER_DAY), ...fresh("prod", PROD_PER_DAY)].slice(0, left - rev.length), // oldest words first, like Anki
   };
 }
+
+// cards answered today (each card once, however often it came back in its learning steps)
+export const doneToday = (cards, day = today()) => Object.values(cards).filter(c => c.last === day).length;
+// minutes for n cards, at about 10 seconds a card
+export const minutes = n => Math.max(1, Math.round(n / 6));
+
+// the next word she hasn't started, Adrián's before the basic ones: shown on the home screen on a day with no new word
+export const nextNew = (words, cards) => words.filter(w => !cards[w.id]).sort((a, b) => !!a.basic - !!b.basic)[0];
 
 export function dueCount(words, cards, now = Date.now(), day = today(now)) {
   const q = queues(words, cards, now, day);
@@ -84,10 +98,10 @@ export function wait(card, now = Date.now(), day = today(now)) {
 }
 
 // a word she says she already knows (Basics.jsx): graduated, back for a check in 40 to 80 days, spread so they don't all
-// come back on one day. seen: 0, so it doesn't use up today's new cards.
+// come back on one day. seen: 0, so it doesn't use up today's new cards; no last, so it doesn't count towards today's goal.
 export const knownCard = (day = today()) => {
   const ivl = 40 + Math.floor(Math.random() * 41);
-  return { st: "review", step: 0, ivl, ease: 2.5, lapses: 0, due: day + ivl, seen: 0, last: day };
+  return { st: "review", step: 0, ivl, ease: 2.5, lapses: 0, due: day + ivl, seen: 0 };
 };
 
 // azulejo flowers on the word list: 0 new, 1 learning, then by interval
