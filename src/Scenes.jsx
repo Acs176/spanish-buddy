@@ -108,5 +108,5 @@ export function sceneFor(story) {
 }
 
 export default function Scene({ name, label }) {
-  return <svg viewBox="0 0 334 176" width="100%" style={{ display: "block" }} role="img" aria-label={label}>{SCENES[name] ?? SCENES.mountains}</svg>;
+  return <svg viewBox="0 0 334 176" width="100%" preserveAspectRatio="xMidYMid slice" style={{ display: "block" }} role="img" aria-label={label}>{SCENES[name] ?? SCENES.mountains}</svg>;
 }

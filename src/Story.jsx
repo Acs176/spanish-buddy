@@ -39,7 +39,7 @@ export function StoryCard({ story, read }) {
           </div>
         </div>
       </section>
-      <p className="pc-new">Neu heute: <b>{story.new.map(n => n.es).join(" · ")}</b></p>
+      <p className="pc-words">Neu heute: <b>{story.new.map(n => n.es).join(" · ")}</b></p>
       <button className="btn primary" onClick={() => read(story)}>Weiterlesen</button>
     </div>
   );

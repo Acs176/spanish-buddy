@@ -444,7 +444,7 @@ function Flashcards({ words, all, progress, review, done }) {
   };
 
   return (
-    <div className="screen">
+    <div className="screen ride-screen">
       {head}
       <Duo angela={mood} size={64} />
       <div className={`flip ${flipped ? "flipped" : ""}`} onClick={() => { setFlipped(true); setBack(w); if (!flipped) speak(w.es); }}>

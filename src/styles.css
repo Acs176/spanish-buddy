@@ -91,14 +91,18 @@ h1, h2, p { margin: 0; }
 .pc-front { position: relative; border-radius: 3px; overflow: hidden; }
 .pc-title { position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); margin: 0; padding: 4px 12px 6px; background: var(--card);
   border: 2px solid var(--ink); border-radius: 4px; transform: rotate(-3deg); box-shadow: 3px 3px 0 var(--yellow); font-size: 25px; font-weight: 400; line-height: 1.05; }
-.pc-back { display: flex; gap: 12px; padding: 2px 4px 4px; }
-.pc-back p { flex: 1; min-width: 0; font-size: 19px; line-height: 30px; background: repeating-linear-gradient(transparent 0 29px, #cfdcef 29px 30px); }
-.pc-post { width: 74px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); opacity: .9; }
-.pc-stamp { width: 60px; height: 70px; border: 3px dotted var(--red); padding: 3px; background: var(--blue) content-box; color: var(--card); transform: rotate(4deg);
+.pc-front svg { aspect-ratio: 334 / 140; }
+.pc-back { display: flex; align-items: center; gap: 14px; padding: 2px 4px 4px; }
+.pc-back p { flex: 1; min-width: 0; font-size: 19px; line-height: 30px; background: repeating-linear-gradient(transparent 0 29px, #cfdcef 29px 30px);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* the postmark is struck across the stamp's corner, as on a real card */
+.pc-post { position: relative; flex: none; color: var(--muted); }
+.pc-post > svg { position: absolute; left: -22px; bottom: -6px; opacity: .55; pointer-events: none; }
+.pc-stamp { width: 52px; height: 60px; border: 3px dotted var(--red); padding: 3px; background: var(--blue) content-box; color: var(--card); transform: rotate(4deg);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .pc-stamp b { font: 800 12px "Avenir Next Condensed", "Arial Narrow", sans-serif; letter-spacing: .06em; }
-.pc-new { text-align: center; color: var(--muted); font: italic 15px ui-serif, "New York", Georgia, serif; }
-.pc-new b { color: var(--red); font-style: normal; }
+.pc-words { text-align: center; color: var(--muted); font: italic 15px ui-serif, "New York", Georgia, serif; }
+.pc-words b { color: var(--red); font-style: normal; }
 
 /* the daily goal: a train ticket (Ticket.jsx) and its route line */
 .ticket { flex: 1; min-width: 0; padding: 0; text-align: left; background: var(--card); border: 2px solid var(--blue); border-radius: 12px; overflow: hidden;
@@ -124,10 +128,13 @@ h1, h2, p { margin: 0; }
 /* the ride above the flashcards: ticket band, the 3D window, where she is */
 .ride { border: 2px solid var(--blue); border-radius: 12px; overflow: hidden; background: var(--card); box-shadow: 0 4px 0 var(--yellow); }
 .ride.arrived .tk-band { background: var(--green); }
-.ride-canvas { height: 128px; background: #dfe5f1; }
+.ride-canvas { height: clamp(80px, 15dvh, 128px); background: #dfe5f1; }
 .ride-canvas canvas { display: block; width: 100%; height: 100%; }
-.ride-fallback { height: 128px; display: flex; align-items: center; padding: 0 16px; background: #dfe5f1; }
+.ride-fallback { height: clamp(80px, 15dvh, 128px); display: flex; align-items: center; padding: 0 16px; background: #dfe5f1; }
 .ride-fallback .route { flex: 1; }
+/* the card screen fits the phone with the ride above: the card gives up height, its faces scroll */
+.ride-screen { height: 100dvh; min-height: 0; }
+.ride-screen .flip { min-height: 200px; }
 .ride-info { padding: 6px 12px 8px; color: var(--muted); font: italic 14px ui-serif, "New York", Georgia, serif; text-align: center; }
 .home-learned { margin-top: -4px; text-align: center; color: var(--muted); font: italic 14px ui-serif, "New York", Georgia, serif; }
 .setting select { flex: 0 0 auto; padding: 12px; border: 2px solid var(--blue); border-radius: 8px; background: var(--card); color: var(--ink); font: 700 16px system-ui, sans-serif; }
