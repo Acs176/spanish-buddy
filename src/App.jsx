@@ -328,7 +328,7 @@ function Home({ words, progress, go, stories, calm, read }) {
       {wotds.length > 1 ? <Deck words={wotds} now={now} />
         : wotd ? <section className="card wotd"><Seal /><Stamp now={now} /><WordFace w={wotd} /></section>
         : story ? <section className="card wotd story-card">
-          <Seal top="Geschichte" />
+          <Seal top="Heute" bottom="zum Lesen" />
           <Stamp now={now} />
           <h1>{story.title}</h1>
           <Orn />
@@ -347,8 +347,8 @@ function Home({ words, progress, go, stories, calm, read }) {
         <button className="trophy-door" onClick={() => go("trophies")} aria-label="Trophäenraum öffnen"><Mosaic learned={learned} /></button>
         <p>
           {/* today's goal, never the whole backlog: srs.js holds the rest back for the coming days */}
-          <b>{due ? `${due} ${due === 1 ? "Karte" : "Karten"} heute` : doneToday(progress) ? "Geschafft! ✓" : "Alles erledigt"}</b>
-          <span>{due ? `etwa ${minutes(due)} Min · ` : doneToday(progress) ? "Tagesziel erreicht · " : ""}{learned} von {total} Wörtern gelernt</span>
+          <b>{due ? `${due} ${due === 1 ? "Karte" : "Karten"}` : doneToday(progress) ? "Geschafft! ✓" : "Alles erledigt"}</b>
+          <span>{due ? `heute, etwa ${minutes(due)} Min · ` : doneToday(progress) ? "Tagesziel erreicht · " : ""}{learned} von {total} Wörtern gelernt</span>
           {toNext > 0 && <small>noch {toNext} bis zum nächsten Muster</small>}
         </p>
       </div>
