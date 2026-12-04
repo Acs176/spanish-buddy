@@ -23,6 +23,7 @@ os.environ.update(SB_DB=os.path.join(tmp, "t.db"), SB_TOKEN="her", SB_ADMIN_TOKE
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import server  # noqa: E402
 
+notify = server.notify  # the real one; the inbox tests below swap it for a stub
 server.init()
 srv = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
 PORT = srv.server_address[1]
@@ -151,4 +152,34 @@ assert call("POST", "/api/subscriptions", {"endpoint": "https://push.example/2",
 assert call("POST", "/api/subscriptions", {"endpoint": "http://nope"})[0] == 400
 with server.db() as con:
     assert con.execute("SELECT count(*) FROM subscriptions").fetchone()[0] == 2
+
+# the daily reminder: her hour from the app, once a day, with today's story, never once she has studied that day
+from datetime import datetime  # noqa: E402
+assert call("GET", "/api/reminder")[1] == {"hour": None}
+for bad in (24, -1, "19", True, 7.5):
+    assert call("POST", "/api/reminder", {"hour": bad})[0] == 400, bad
+assert call("POST", "/api/reminder", {"hour": 19}, token="him")[0] == 404  # hers only
+pushed = []
+server.push = pushed.append
+assert server.remind(datetime(2026, 11, 25, 19)) is None and pushed == []  # no hour set: nothing
+assert call("POST", "/api/reminder", {"hour": 19})[:2] == (200, {"hour": 19})
+assert call("GET", "/api/reminder")[1] == {"hour": 19}
+assert server.remind(datetime(2026, 11, 25, 18, 0, 1)) is None  # not her hour yet
+r = server.remind(datetime(2026, 11, 25, 19, 0, 1))
+assert r["title"] == "Neue Geschichte: En la roca 📖" and pushed == [{**r, "tag": "reminder"}], pushed
+assert server.remind(datetime(2026, 11, 25, 19, 30)) is None and len(pushed) == 1  # once a day
+# the next day she practised in the morning: no reminder
+morning = int(datetime(2026, 11, 26, 9).timestamp() * 1000)
+call("POST", "/api/sync", {"ops": [{"k": "answer", "v": {"id": "a9", "word": "hoy", "mode": "practice", "kind": "write", "correct": True}, "at": morning}]})
+assert server.remind(datetime(2026, 11, 26, 19)) is None and len(pushed) == 1
+# a day with no story yet: a plain one
+assert server.remind(datetime(2026, 11, 27, 19))["title"] == "¿Un ratito de español?" and pushed[-1]["tag"] == "reminder"
+# turned off
+assert call("POST", "/api/reminder", {"hour": None})[1] == {"hour": None}
+assert server.remind(datetime(2026, 11, 28, 19)) is None and len(pushed) == 2
+# new words still say "Morgen lernst du…", with their own tag, so a reminder never replaces them on the phone
+notify([{"es": "el mes", "de": "der Monat"}])
+assert pushed[-1] == {"title": "Morgen lernst du…", "body": "el mes · der Monat", "tag": "word"}, pushed
+notify([])
+assert len(pushed) == 3
 print("ok")

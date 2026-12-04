@@ -78,6 +78,14 @@ export const NEWS = [
       [".tabs button:nth-child(2)", "Und wenn hier ein roter Punkt ist, wartet in einem Spiel etwas Neues auf dich: eine neue Geschichte oder Kacheln, die in den Ofen wollen."],
     ],
   },
+  {
+    id: "daily",
+    steps: [
+      [".wotd", "Neu: An Tagen ohne Wort von mir liegt hier die Geschichte des Tages, und danach ein neues Wort aus deinem Stapel. 📖"],
+      [".progress", "Und hier steht jetzt dein Tagesziel: höchstens 25 Karten am Tag, in ein paar Minuten geschafft. Was liegen geblieben ist, kommt nach und nach in den nächsten Tagen."],
+      [".gear", "In den Einstellungen kannst du dir eine tägliche Erinnerung einschalten, zu deiner Uhrzeit. Sie kommt nur, wenn du an dem Tag noch nicht geübt hast. 🔔"],
+    ],
+  },
 ];
 
 const readSeen = () => get("seen", []);

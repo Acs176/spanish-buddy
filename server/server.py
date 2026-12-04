@@ -4,7 +4,8 @@ the Mac's send.py), Claude turns them into cards, one story is written a day, an
 lives only on her phone.
 
     python3 server.py                  serve on 127.0.0.1:8788 (Caddy proxies https://spanish-buddy.<vm>.sslip.io/api/*)
-    python3 server.py tick             hourly (systemd timer): retry waiting words, write today's story if missing
+    python3 server.py tick             hourly (systemd timer): retry waiting words, write today's story if missing,
+                                       send her daily reminder when it's her hour
     python3 server.py import FILE.json [SUBS.txt]   one-off: the old public/words.json and push-subscriptions.txt
 
 Env: SB_TOKEN (Angela's app: her progress and her words), SB_ADMIN_TOKEN (Adrián: his words, the Mac's send.py),
@@ -13,7 +14,7 @@ Env: SB_TOKEN (Angela's app: her progress and her words), SB_ADMIN_TOKEN (Adriá
 TZ should be Europe/Madrid: "today" for stories and words is her day, not UTC's.
 """
 import fcntl, hmac, json, os, random, re, shutil, sqlite3, subprocess, sys, threading, time, unicodedata
-from datetime import date
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -310,11 +311,40 @@ for (const s of subs) await wp.sendNotification(JSON.parse(s), payload).then(
 
 def notify(new):
     """Web push "Morgen lernst du…": a word that arrives today is tomorrow's Wort des Tages."""
+    if new:
+        push({"title": "Morgen lernst du…", "body": "\n".join(f"{w['es']} · {w['de']}" for w in new), "tag": "word"})
+
+
+def remind(now=None):
+    """Her daily reminder, at the hour she picked in Einstellungen (meta reminder_hour), with today's story. Once a day,
+    and only if she hasn't studied yet that day. Returns what was sent, or None."""
+    now = now or datetime.now()
+    today = now.date().isoformat()
+    with db() as con:
+        meta = dict(con.execute("SELECT key, value FROM meta WHERE key IN ('reminder_hour', 'reminder_sent')").fetchall())
+        if meta.get("reminder_hour") != str(now.hour) or meta.get("reminder_sent") == today:
+            return None
+        con.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('reminder_sent', ?)", (today,))
+        midnight = datetime.combine(now.date(), datetime.min.time()).timestamp() * 1000
+        # anything she did today: an answer, a card, a verb form (the phone's clock, in ms)
+        studied = con.execute("SELECT max(t) FROM (SELECT max(at) AS t FROM answers UNION ALL SELECT max(updated) FROM cards "
+                              "UNION ALL SELECT max(updated) FROM verb_forms)").fetchone()[0]
+        story = con.execute("SELECT title, de FROM stories WHERE day = ? ORDER BY id DESC LIMIT 1", (today,)).fetchone()
+    if studied and studied >= midnight:
+        return None
+    msg = ({"title": f"Neue Geschichte: {story['title']} 📖", "body": f"{story['de']} · Und deine Karten für heute warten schon."} if story
+           else {"title": "¿Un ratito de español?", "body": "Deine Karten für heute warten schon. Ein paar Minuten reichen."})
+    push({**msg, "tag": "reminder"})
+    return msg
+
+
+def push(msg):
+    """Web push to every subscription; one that is gone is removed."""
     with db() as con:
         subs = [r[0] for r in con.execute("SELECT data FROM subscriptions")]
-    if not new or not subs or not VAPID_PRIVATE:
+    if not subs or not VAPID_PRIVATE:
         return
-    payload = json.dumps({"title": "Morgen lernst du…", "body": "\n".join(f"{w['es']} · {w['de']}" for w in new)}, ensure_ascii=False)
+    payload = json.dumps(msg, ensure_ascii=False)
     out = subprocess.run([NODE, "--input-type=module", "-e", PUSH_JS, VAPID_PUBLIC, VAPID_PRIVATE, payload, *subs],
                          cwd=HERE, capture_output=True, text=True, timeout=60)
     gone = [l[5:] for l in out.stdout.splitlines() if l.startswith("gone ")]
@@ -508,6 +538,19 @@ class Handler(BaseHTTPRequestHandler):
                         con.execute("INSERT OR REPLACE INTO subscriptions (endpoint, data, created) VALUES (?, ?, ?)",
                                     (sub["endpoint"], json.dumps(sub), int(time.time())))
                     return self.send(200, {"ok": True})
+                if path == "/api/reminder":  # the hour of her daily reminder (0-23), or null for none; see remind()
+                    if method == "POST":
+                        hour = self.body().get("hour")
+                        if hour is not None and (isinstance(hour, bool) or not isinstance(hour, int) or not 0 <= hour <= 23):
+                            return self.send(400, {"error": "hour must be 0-23 or null"})
+                        with db() as con:
+                            if hour is None:
+                                con.execute("DELETE FROM meta WHERE key = 'reminder_hour'")
+                            else:
+                                con.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('reminder_hour', ?)", (str(hour),))
+                    with db() as con:
+                        h = con.execute("SELECT value FROM meta WHERE key = 'reminder_hour'").fetchone()
+                    return self.send(200, {"hour": int(h[0]) if h else None})
             if role == "admin":
                 if method == "POST" and path == "/api/words":
                     b = self.body()
@@ -559,6 +602,12 @@ if __name__ == "__main__":
             print(f"story: {write_story() or 'nothing to do'}")
         except Exception as e:  # bad JSON, Claude down...: try again next hour
             print(f"story: skipped ({e})", file=sys.stderr)
+        try:  # after the story, so the reminder can name it
+            r = remind()
+            if r:
+                print(f"reminder: {r['title']}")
+        except Exception as e:
+            print(f"reminder: skipped ({e})", file=sys.stderr)
     else:
         if not TOKEN or not ADMIN:
             sys.exit("SB_TOKEN and SB_ADMIN_TOKEN must be set")

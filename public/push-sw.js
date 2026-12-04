@@ -1,7 +1,8 @@
-// Pulled into the generated service worker (vite.config.js importScripts). sync.py sends { title, body } when new words arrive.
+// Pulled into the generated service worker (vite.config.js importScripts). server.py sends { title, body, tag }: tag "word"
+// when new words arrive, "reminder" for her daily reminder, so one doesn't replace the other.
 self.addEventListener("push", e => {
-  const { title, body } = e.data?.json() ?? {};
-  e.waitUntil(self.registration.showNotification(title || "Adrián", { body, icon: "icon-192.png", tag: "word" }));
+  const { title, body, tag } = e.data?.json() ?? {};
+  e.waitUntil(self.registration.showNotification(title || "Adrián", { body, icon: "icon-192.png", tag: tag || "word" }));
 });
 
 self.addEventListener("notificationclick", e => {

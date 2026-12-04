@@ -764,11 +764,40 @@ function AddWord() {
   );
 }
 
+// her daily reminder: the server sends it at her hour (POST /api/reminder, remind() in server.py), with the day's story,
+// only on days she hasn't practised yet. Turning it on also subscribes, so new words from Adrián notify her too.
+// The hour is kept on this phone as well ("reminder", not synced) so the screen shows it offline.
+const HOURS = Array.from({ length: 16 }, (_, i) => i + 7); // 7:00 to 22:00
+const alertError = e => alert(e.name === "Error" || e.status ? e.message : "Das hat nicht geklappt: " + e.message); // ours are plain Errors, the browser's DOMExceptions
+function Reminder() {
+  const [hour, setHour] = useState(() => get("reminder", null)); // null: off
+  const [pick, setPick] = useState(hour ?? 19);
+  const save = h => call("/reminder", { method: "POST", body: JSON.stringify({ hour: h }) }).then(r => { set("reminder", r.hour); setHour(r.hour); }, alertError);
+  useEffect(() => { call("/reminder").then(r => { set("reminder", r.hour); setHour(r.hour); if (r.hour != null) setPick(r.hour); }, () => {}); }, []);
+  // iOS only subscribes straight from a tap, so subscribe() comes first, with nothing awaited before it
+  const on = () => subscribe().then(() => save(pick), alertError);
+  const at = h => `${h}:00 Uhr`;
+  return (
+    <section className="card setting">
+      <h3>Tägliche Erinnerung</h3>
+      <p>Einmal am Tag, zu deiner Uhrzeit: die neue Geschichte und deine Karten für heute. Nur an Tagen, an denen du noch nicht geübt hast. Und wenn Adrián dir ein neues Wort schickt, sagt dir die App auch Bescheid.</p>
+      <div className="row">
+        <select value={hour ?? pick} aria-label="Uhrzeit" onChange={e => { const h = +e.target.value; setPick(h); if (hour != null) save(h); }}>
+          {HOURS.map(h => <option key={h} value={h}>{at(h)}</option>)}
+        </select>
+        {hour == null
+          ? <button className="btn" onClick={on}>🔔 Einschalten</button>
+          : <button className="btn" onClick={() => save(null)}>Ausschalten</button>}
+      </div>
+      {hour != null && <p>✓ Jeden Tag um {at(hour)}.</p>}
+    </section>
+  );
+}
+
 function Settings({ done, replay }) {
   const [sound, setOn] = useState(soundOn);
   const toggle = () => { setSound(!sound); setOn(!sound); if (!sound) play("right"); };
   const [music, setM] = useState(musicOn);
-  const [bell, setBell] = useState(false);
   const learner = auth()?.role === "learner";
   return (
     <div className="screen">
@@ -791,13 +820,7 @@ function Settings({ done, replay }) {
         <p>Leise Gitarre auf dem Startbildschirm und an der ¿Quién?-Wand.</p>
         <button className="btn" onClick={() => { setMusic(!music); setM(!music); }} aria-pressed={music}>{music ? "🎸 An" : "🔇 Aus"}</button>
       </section>
-      {learner && <section className="card setting">
-        <h3>Benachrichtigungen</h3>
-        <p>Eine Nachricht, sobald Adrián dir ein neues Wort schickt.</p>
-        {bell
-          ? <p>✓ Aktiviert.</p>
-          : <button className="btn" onClick={() => subscribe().then(() => setBell(true), e => alert(e.name === "Error" || e.status ? e.message : "Das hat nicht geklappt: " + e.message) /* ours are plain Errors, the browser's DOMExceptions */)}>🔔 Aktivieren</button>}
-      </section>}
+      {learner && <Reminder />}
       <section className="card setting">
         <h3>Backup</h3>
         <p>Eine Kopie deines Fortschritts als Text, z. B. für Notizen. Mit „Laden“ holst du sie zurück.</p>
