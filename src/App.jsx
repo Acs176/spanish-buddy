@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Mascot from "./Adrian.jsx";
 import Angela from "./Angela.jsx";
 import Postcards, { hasUnread } from "./Postcards.jsx";
@@ -11,8 +11,7 @@ import { play, soundOn, setSound } from "./sound.js";
 import { startMusic, stopMusic, musicOn, setMusic, rasgueo } from "./music.js";
 import { schedule, pickNext, dueCount, wait, stage, fromLeitner, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, nextNew } from "./srs.js";
 import Basics from "./Basics.jsx";
-import { Ticket, RouteLine, routeFor, trip, stampDay } from "./Ticket.jsx";
-const Ride = lazy(() => import("./Ride.jsx")); // three.js: loaded only once she boards
+import { Ticket, routeFor, trip } from "./Ticket.jsx";
 import { get, set, logAnswer, addWord, waitingWords, auth, call, connect, pending, onPending, flush, restored, cachedData, fetchData, backupText } from "./store.js";
 
 // ---------- helpers ----------
@@ -341,7 +340,7 @@ function Home({ words, progress, go, stories, calm, read }) {
       <div className="progress">
         <button className="trophy-door" onClick={() => go("trophies")} aria-label="Trophäenraum öffnen"><Mosaic learned={learned} size={104} /></button>
         {/* today's goal as a train ticket, never the whole backlog: srs.js holds the rest back for the coming days */}
-        <Ticket words={words} cards={progress} board={() => go("ride")} />
+        <Ticket route={routeFor()} t={trip(words, progress)} onClick={() => go("ride")} />
       </div>
       <p className="home-learned">{learned} von {total} Wörtern gelernt{toNext > 0 && ` · noch ${toNext} bis zum nächsten Muster`}</p>
       <nav className="tabs">
@@ -395,21 +394,13 @@ export const Top = ({ done, progress }) => (
 );
 
 // ---------- flashcards ----------
-// today's train above the cards (Ticket.jsx, Ride.jsx): it moves on with every card that counts towards the goal.
+// today's ticket above the cards (Ticket.jsx): its train moves on with every card that counts towards the goal.
 // all: her whole deck, so a topic's round shows the same train as "Alles mischen".
 function RidePanel({ all, cards }) {
-  const route = routeFor(), t = trip(all, cards);
+  const t = trip(all, cards);
   const most = useRef(0);
   most.current = Math.max(most.current, t.arrived ? 1 : t.pos); // within a round the train never rolls back
-  return (
-    <section className={`ride ${t.arrived ? "arrived" : ""}`}>
-      <div className="tk-band"><b>Billete · {route[0]} → {route[4]}</b><time>{stampDay()}</time></div>
-      <Suspense fallback={<div className="ride-fallback"><RouteLine pos={most.current} route={route} /></div>}>
-        <Ride pos={most.current} route={route} arrived={t.arrived} />
-      </Suspense>
-      <p className="ride-info">{t.arrived ? `¡Llegamos a ${route[4]}!` : t.left ? `noch ${t.left} ${t.left === 1 ? "Karte" : "Karten"} bis ${route[4]}` : "Heute fährt kein Zug mehr"}</p>
-    </section>
-  );
+  return <Ticket route={routeFor()} t={t} pos={most.current} wide />;
 }
 
 function Flashcards({ words, all, progress, review, done }) {

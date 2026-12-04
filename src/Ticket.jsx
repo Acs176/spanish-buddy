@@ -1,8 +1,9 @@
+import { useEffect, useRef, useState } from "react";
 import { GOAL, doneToday, dueCount, minutes, today } from "./srs.js";
 
 // The daily goal as a train ride: each day a route through Spain, five towns, the train arrives at the last one when the
-// day's cards are done. The ticket sits on the home screen; the ride itself drives in 3D above the flashcards (Ride.jsx),
-// with RouteLine below as its stand-in while three.js loads or where WebGL is missing.
+// day's cards are done. It is a paper ticket: compact on the home screen, where tapping it boards the train, and wide
+// above the flashcards, with its stub, where the little train moves on with every card.
 export const ROUTES = [
   ["Madrid", "Toledo", "Cuenca", "Teruel", "Valencia"],
   ["Sevilla", "Córdoba", "Jaén", "Granada", "Málaga"],
@@ -22,36 +23,66 @@ export function trip(words, cards) {
   return { done, left, total, pos: total ? done / total : done ? 1 : 0, arrived: done > 0 && !left };
 }
 
-// the line with its five stops and the little train: on the ticket, and above the flashcards until the 3D ride is there
+// the line with its five stops and a little locomotive; it chugs while it rolls to a new place
 export function RouteLine({ pos, route }) {
+  const [moving, setMoving] = useState(false);
+  const last = useRef(pos);
+  useEffect(() => {
+    if (pos === last.current) return;
+    last.current = pos;
+    setMoving(true);
+    const id = setTimeout(() => setMoving(false), 900);
+    return () => clearTimeout(id);
+  }, [pos]);
   return (
-    <div className="route" style={{ "--pos": pos }} aria-hidden="true">
+    <span className={`route ${moving ? "moving" : ""}`} style={{ "--pos": pos }} aria-hidden="true">
       <i className="route-track" />
-      {route.map((town, i) => <span key={town} className={`route-stop ${pos >= i / 4 - .001 ? "passed" : ""}`} style={{ "--at": i / 4 }} />)}
-      <svg className="route-train" viewBox="0 0 32 20" width="32" height="20"><rect x="2" y="2" width="26" height="12" rx="4" fill="#c4572f" stroke="#1b2f5e" strokeWidth="1.5" /><rect x="6" y="5" width="6" height="4" rx="1" fill="#fffdf8" /><rect x="15" y="5" width="6" height="4" rx="1" fill="#fffdf8" /><circle cx="9" cy="16" r="2.4" fill="#1b2f5e" /><circle cx="22" cy="16" r="2.4" fill="#1b2f5e" /></svg>
-    </div>
+      {route.map((town, i) => <i key={town} className={`route-stop ${pos >= i / 4 - .001 ? "passed" : ""}`} style={{ "--at": i / 4 }} />)}
+      <svg className="route-train" viewBox="0 0 34 20" width="34" height="20">
+        <rect x="3" y="3" width="12" height="11" rx="2" fill="#2f4f9d" />
+        <rect x="6" y="5.5" width="6" height="4" rx="1" fill="#fffdf8" />
+        <rect x="14" y="6.5" width="16" height="7.5" rx="3" fill="#c4572f" />
+        <rect x="22" y="2" width="3.5" height="5" fill="#1b2f5e" />
+        <path d="M30 11h1.5l2 5H30Z" fill="#1b2f5e" />
+        <g fill="#1b2f5e"><circle cx="8" cy="16" r="2.6" /><circle cx="18.5" cy="16" r="2.3" /><circle cx="25.5" cy="16" r="2.3" /></g>
+      </svg>
+    </span>
   );
 }
 
-const stampDay = (d = new Date()) => `${d.getDate()} ${d.toLocaleDateString("es-ES", { month: "short" }).replace(".", "").toUpperCase()}`;
+export const stampDay = (d = new Date()) => `${d.getDate()} ${d.toLocaleDateString("es-ES", { month: "short" }).replace(".", "").toUpperCase()}`;
+const serial = (day = today()) => String((day * 7919) % 100000).padStart(5, "0");
 
-// the home screen's ticket: tapping it boards the train, straight into the flashcards
-export function Ticket({ words, cards, board }) {
-  const route = routeFor(), t = trip(words, cards);
+// t: trip(); pos: where the train is drawn (the flashcards keep it from rolling back); onClick: boards the train (home)
+export function Ticket({ route, t, pos = t.pos, wide, onClick }) {
+  const next = route[Math.min(4, Math.floor(pos * 4 + .001) + 1)];
   const [title, sub] = t.arrived ? ["¡Llegamos!", `Angekommen in ${route[4]}`]
-    : t.left ? [`${t.left} ${t.left === 1 ? "Karte" : "Karten"}`, `heute, etwa ${minutes(t.left)} Min`]
+    : t.left ? [`${t.left} ${t.left === 1 ? "Karte" : "Karten"}`, wide ? `nächster Halt: ${next}` : `heute, etwa ${minutes(t.left)} Min`]
     : ["Kein Zug heute", "Alles erledigt, ¡hasta mañana!"];
+  const Tag = onClick ? "button" : "section";
   return (
-    <button className={`ticket ${t.arrived ? "arrived" : ""}`} onClick={board} disabled={!t.left}
-      aria-label={`Tagesziel: ${title}, ${sub}${t.left ? ". Einsteigen" : ""}`}>
-      <span className="tk-band"><b>Billete</b><time>{stampDay()}</time></span>
-      <span className="tk-body">
-        <RouteLine pos={t.pos} route={route} />
-        <span className="tk-ends"><span>{route[0]}</span><span>{route[4]}</span></span>
-        <span className="tk-info"><b>{title}</b><small>{sub}</small></span>
+    <Tag className={`ticket ${wide ? "wide" : ""} ${t.arrived ? "arrived" : ""}`} onClick={onClick} disabled={onClick ? !t.left : undefined}
+      aria-label={`Tagesziel: ${title}, ${sub}${onClick && t.left ? ". Einsteigen" : ""}`}>
+      <span className="tk-paper">
+        <span className="tk-main">
+          <span className="tk-head"><span>Billete · 2ª clase</span><time>{stampDay()}</time></span>
+          {wide
+            ? <span className="tk-trip"><span><small>De</small><b>{route[0]}</b></span><span><small>A</small><b>{route[4]}</b></span></span>
+            : null}
+          <RouteLine pos={pos} route={route} />
+          {!wide && <span className="tk-ends"><span>{route[0]}</span><span>{route[4]}</span></span>}
+          <span className="tk-info"><b>{title}</b><small>{sub}</small></span>
+        </span>
+        {wide && (
+          <span className="tk-stub" aria-hidden="true">
+            <small>Tarjetas</small>
+            <b>{t.done}<i>/{t.total || GOAL}</i></b>
+            <i className="tk-code" />
+            <small>N.º {serial()}</small>
+          </span>
+        )}
       </span>
-    </button>
+      {t.arrived && <span className="tk-punch" aria-hidden="true">Llegado<small>{stampDay()}</small></span>}
+    </Tag>
   );
 }
-
-export { stampDay };

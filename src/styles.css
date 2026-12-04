@@ -104,38 +104,73 @@ h1, h2, p { margin: 0; }
 .pc-words { text-align: center; color: var(--muted); font: italic 15px ui-serif, "New York", Georgia, serif; }
 .pc-words b { color: var(--red); font-style: normal; }
 
-/* the daily goal: a train ticket (Ticket.jsx) and its route line */
-.ticket { flex: 1; min-width: 0; padding: 0; text-align: left; background: var(--card); border: 2px solid var(--blue); border-radius: 12px; overflow: hidden;
-  box-shadow: 0 5px 0 var(--yellow); display: flex; flex-direction: column; transition: transform .06s, box-shadow .06s; }
-.ticket:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--yellow); }
-.ticket:disabled { cursor: default; color: inherit; }
-.tk-band { display: flex; justify-content: space-between; gap: 8px; background: var(--red); color: var(--card); padding: 6px 10px;
-  font: 800 11px "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
-.tk-band b { overflow: hidden; text-overflow: ellipsis; }
-.ticket.arrived .tk-band { background: var(--green); }
-.tk-body { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
-.tk-ends { display: flex; justify-content: space-between; gap: 6px; margin-top: -6px; color: var(--blue); white-space: nowrap;
+/* the daily goal: a paper train ticket (Ticket.jsx). .tk-paper is cut out with a mask, notches where it tears; the shadow
+   sits on .ticket as a drop-shadow so it follows them. Compact on home (notches under the header), wide above the cards
+   (notches top and bottom at the stub's perforation). */
+.ticket { --paper: #fbf6e8; --print: #383d4c; --band: var(--red); position: relative; flex: 1; min-width: 0; padding: 0; border: 0; background: none;
+  text-align: left; color: var(--ink); filter: drop-shadow(0 1px 0 rgba(27, 47, 94, .25)) drop-shadow(0 8px 9px rgba(27, 47, 94, .17)); transition: transform .08s; }
+button.ticket:active:not(:disabled) { transform: translateY(2px) rotate(-.4deg); }
+.ticket:disabled { cursor: default; }
+.ticket.arrived { --band: var(--green); }
+.ticket.wide { flex: none; }
+.tk-paper { --cut: 31px; display: flex; border-radius: 7px;
+  background:
+    linear-gradient(var(--band), var(--band)) top / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, var(--band) 0 1px, transparent 1px 3px) 0 6px / 100% 2px no-repeat,
+    repeating-linear-gradient(135deg, rgba(47, 79, 157, .05) 0 1px, transparent 1px 6px),
+    radial-gradient(120% 90% at 90% 115%, rgba(224, 176, 80, .18), transparent 60%),
+    var(--paper);
+  -webkit-mask: radial-gradient(circle at 0 var(--cut), #0000 6px, #000 6.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% var(--cut), #0000 6px, #000 6.5px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 var(--cut), #0000 6px, #000 6.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% var(--cut), #0000 6px, #000 6.5px) right / 51% 100% no-repeat; }
+.wide .tk-paper {
+  -webkit-mask: radial-gradient(circle at calc(100% - 84px) 0, #0000 7px, #000 7.5px) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - 84px) 100%, #0000 7px, #000 7.5px) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle at calc(100% - 84px) 0, #0000 7px, #000 7.5px) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - 84px) 100%, #0000 7px, #000 7.5px) bottom / 100% 51% no-repeat; }
+.tk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
+.tk-head { display: flex; justify-content: space-between; gap: 8px; margin: 0 -12px; padding: 12px 12px 6px; border-bottom: 1.5px dashed rgba(27, 47, 94, .3);
+  color: var(--band); font: 800 10.5px/12px "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", sans-serif; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+.tk-head span { overflow: hidden; text-overflow: ellipsis; }
+.tk-head time { color: var(--print); font: 700 11px/12px ui-monospace, "Cascadia Mono", "Courier New", monospace; letter-spacing: .04em; }
+.wide .tk-head { margin-right: 0; border-bottom: 1px solid rgba(27, 47, 94, .14); }
+.tk-trip { display: flex; justify-content: space-between; gap: 12px; }
+.tk-trip span:last-child { text-align: right; }
+.tk-trip small, .tk-stub small { display: block; color: var(--blue); font: 700 9.5px/1.3 "Avenir Next Condensed", "Arial Narrow", sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.tk-trip b { display: block; color: var(--print); font: 800 19px/1.1 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.tk-ends { display: flex; justify-content: space-between; gap: 6px; margin-top: -6px; color: var(--print); white-space: nowrap;
   font: 700 11px "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.tk-info b { display: block; font: 700 23px/1.1 ui-serif, "New York", "Iowan Old Style", Georgia, serif; }
 .tk-info small { display: block; margin-top: 2px; color: var(--muted); font: italic 14px/1.25 ui-serif, "New York", Georgia, serif; }
-.tk-info b { display: block; font: 700 24px/1.1 ui-serif, "New York", "Iowan Old Style", Georgia, serif; }
-.tk-info small { display: block; margin-top: 2px; color: var(--muted); font: italic 14px/1.25 ui-serif, "New York", Georgia, serif; }
-.route { position: relative; height: 26px; margin: 0 4px; }
-.route-track { position: absolute; left: 6px; right: 6px; top: 17px; height: 4px; border-radius: 2px;
-  background: linear-gradient(90deg, var(--blue) calc(var(--pos) * 100%), transparent 0), repeating-linear-gradient(90deg, #c9d2e6 0 8px, transparent 8px 12px); }
-.route-stop { position: absolute; top: 13px; left: calc(var(--at) * (100% - 12px)); width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--blue); background: var(--card); }
+.tk-stub { width: 84px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 16px 6px 10px;
+  border-left: 2px dashed rgba(27, 47, 94, .3); text-align: center; }
+.tk-stub b { font: 700 30px/1 ui-serif, "New York", Georgia, serif; }
+.tk-stub b i { font-size: 15px; font-style: normal; color: var(--muted); }
+.tk-stub small:last-child { color: var(--print); font: 700 10px ui-monospace, "Cascadia Mono", "Courier New", monospace; letter-spacing: .04em; }
+.tk-code { display: block; width: 62px; height: 24px; opacity: .85;
+  background: linear-gradient(90deg, var(--print) 0 2px, transparent 2px 3px, var(--print) 3px 4px, transparent 4px 6px, var(--print) 6px 9px, transparent 9px 10px,
+    var(--print) 10px 11px, transparent 11px 14px, var(--print) 14px 16px, transparent 16px 17px) 0 0 / 17px 100% repeat-x; }
+/* the conductor's stamp once she has arrived */
+.tk-punch { position: absolute; right: 12px; top: 40%; padding: 4px 9px 3px; border: 3px double #b83a24; border-radius: 6px; color: #b83a24; text-align: center;
+  font: 800 17px/1 "Avenir Next Condensed", "Arial Narrow", sans-serif; letter-spacing: .12em; text-transform: uppercase; transform: rotate(-12deg);
+  opacity: .82; mix-blend-mode: multiply; pointer-events: none; animation: punch .4s cubic-bezier(.3, 1.6, .5, 1) both; }
+.tk-punch small { display: block; margin-top: 2px; font: 700 9.5px ui-monospace, "Courier New", monospace; letter-spacing: .06em; }
+.wide .tk-punch { right: 104px; top: 30%; }
+@keyframes punch { from { transform: rotate(-12deg) scale(1.9); opacity: 0; } }
+/* the line with its stops and the little locomotive, which chugs while it rolls */
+.route { position: relative; display: block; height: 31px; margin: 0 2px; }
+.route-track { position: absolute; left: 6px; right: 6px; top: 24.5px; height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--blue) calc(var(--pos) * 100%), transparent 0), repeating-linear-gradient(90deg, #c3cbe0 0 6px, transparent 6px 10px); }
+.route-stop { position: absolute; top: 20px; left: calc(var(--at) * (100% - 12px)); width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--blue); background: var(--paper, var(--card)); transition: background .3s .6s; }
 .route-stop.passed { background: var(--blue); }
-.route-train { position: absolute; top: -2px; left: calc(var(--pos) * (100% - 32px)); transition: left .9s cubic-bezier(.3, .1, .2, 1); }
-/* the ride above the flashcards: ticket band, the 3D window, where she is */
-.ride { border: 2px solid var(--blue); border-radius: 12px; overflow: hidden; background: var(--card); box-shadow: 0 4px 0 var(--yellow); }
-.ride.arrived .tk-band { background: var(--green); }
-.ride-canvas { height: clamp(80px, 15dvh, 128px); background: #dfe5f1; }
-.ride-canvas canvas { display: block; width: 100%; height: 100%; }
-.ride-fallback { height: clamp(80px, 15dvh, 128px); display: flex; align-items: center; padding: 0 16px; background: #dfe5f1; }
-.ride-fallback .route { flex: 1; }
-/* the card screen fits the phone with the ride above: the card gives up height, its faces scroll */
+.route-train { position: absolute; top: 0; left: calc(var(--pos) * (100% - 34px)); transition: left .9s cubic-bezier(.3, .1, .2, 1); }
+.route.moving .route-train { animation: chug .16s ease-in-out infinite alternate; }
+@keyframes chug { to { transform: translateY(-1.5px); } }
+@media (prefers-reduced-motion: reduce) { .route-train { transition: none; } .route.moving .route-train, .tk-punch { animation: none; } }
+/* the card screen fits the phone with the ticket above: the card gives up height, its faces scroll */
 .ride-screen { height: 100dvh; min-height: 0; }
 .ride-screen .flip { min-height: 200px; }
-.ride-info { padding: 6px 12px 8px; color: var(--muted); font: italic 14px ui-serif, "New York", Georgia, serif; text-align: center; }
 .home-learned { margin-top: -4px; text-align: center; color: var(--muted); font: italic 14px ui-serif, "New York", Georgia, serif; }
 .setting select { flex: 0 0 auto; padding: 12px; border: 2px solid var(--blue); border-radius: 8px; background: var(--card); color: var(--ink); font: 700 16px system-ui, sans-serif; }
 .entry { text-align: left; font-family: ui-serif, "New York", Georgia, serif; font-size: 17px; line-height: 1.5; }
