@@ -13,7 +13,7 @@
 const MIN = 6e4, DAY = 864e5;
 const LEARN = [1, 10], RELEARN = [10]; // minutes
 const NEW_PER_DAY = 20, PROD_PER_DAY = 10, LEARN_AHEAD = 20; // LEARN_AHEAD: minutes
-export const GOAL = 25;
+export const GOAL = 15;
 const UNLOCK_IVL = 4; // days: the production card appears when the recognition card reaches this interval
 const PROD = ":p";
 

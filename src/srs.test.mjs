@@ -30,9 +30,9 @@ assert.equal(schedule(rev(30, 1.3), 1, now, day).ease, 1.3);
 l = schedule(l, 3, now, day);
 assert.deepEqual([l.st, l.ivl, l.due], ["review", 1, day + 1]);
 
-// queue: at most 20 new words a day, due reviews before new words
+// queue: at most 20 new words a day, and never more than the daily goal; due reviews before new words
 const words = Array.from({ length: 30 }, (_, i) => ({ id: "w" + i }));
-assert.equal(dueCount(words, {}, now, day), 20);
+assert.equal(dueCount(words, {}, now, day), Math.min(20, GOAL));
 const cards = { w0: rev(5), w1: { ...rev(5), due: day + 3 } };
 assert.equal(pickNext(words, cards, now, day).key, "w0");
 assert.equal(pickNext(words, { w0: cards.w1, w1: cards.w1 }, now, day).key, "w2"); // nothing due: the first unseen word
@@ -112,20 +112,21 @@ assert.equal(pickHard([easy, hard], () => 1, 5).length, 2);
 }
 console.log("basics ok");
 
-// the daily goal: a backlog of 60 overdue reviews comes back as 25, 25 and 10 over three days, oldest first
+// the daily goal: a backlog of two goals and ten comes back as goal, goal and 10 over three days, oldest first
 {
-  const ws = Array.from({ length: 60 }, (_, i) => ({ id: "b" + i }));
+  const n = 2 * GOAL + 10;
+  const ws = Array.from({ length: n }, (_, i) => ({ id: "b" + i }));
   // interval 1, so Good gives 3 days: no production card unlocks to share the goal
-  let cs = Object.fromEntries(ws.map((w, i) => [w.id, { ...rev(1), due: day - 60 + i }]));
+  let cs = Object.fromEntries(ws.map((w, i) => [w.id, { ...rev(1), due: day - n + i }]));
   const left = [];
   for (let d = day; d < day + 3; d++) {
     const t = now + (d - day) * DAY_MS;
     left.push(dueCount(ws, cs, t, d));
     for (let it = pickNext(ws, cs, t, d); it; it = pickNext(ws, cs, t, d)) cs = { ...cs, [it.key]: schedule(cs[it.key], 3, t, d) };
   }
-  assert.deepEqual(left, [GOAL, GOAL, 60 - 2 * GOAL]);
+  assert.deepEqual(left, [GOAL, GOAL, 10]);
   // the oldest overdue card is the first one shown
-  assert.equal(pickNext(ws, Object.fromEntries(ws.map((w, i) => [w.id, { ...rev(5), due: day - i }])), now, day).key, "b59");
+  assert.equal(pickNext(ws, Object.fromEntries(ws.map((w, i) => [w.id, { ...rev(5), due: day - i }])), now, day).key, "b" + (n - 1));
 }
 {
   const ws = Array.from({ length: 40 }, (_, i) => ({ id: "g" + i }));
