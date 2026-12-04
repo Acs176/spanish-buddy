@@ -85,7 +85,7 @@ export const NEWS = [
     letter: [
       "It makes me quite happy to see you learning my language, to see each other making efforts for one another and I hope one soon day we will be able to speak with our families without issues.",
       "I have updated your app with a couple small things with the purpose of making it more fun for you to use it :)",
-      "Du bedeutest mich so sehr.",
+      "Du bedeutest mir so viel.",
     ],
     sign: "Un besitooo!",
     steps: [
