@@ -315,9 +315,26 @@ def notify(new):
         push({"title": "Morgen lernst du…", "body": "\n".join(f"{w['es']} · {w['de']}" for w in new), "tag": "word"})
 
 
+# the daily reminder's little messages, one a day in turn, so none comes back until all have been sent
+REMINDERS = [
+    ("¿Un ratito de español? 🥺", "Deine Karteikarten vermissen dich schon ein bisschen."),
+    ("¡Hola, guapa! 👋", "Deine Karten fragen nach dir. Ich hab gesagt, du kommst gleich. 😇"),
+    ("Kleine Erinnerung 🌶️", "Ein Tag ohne Spanisch ist wie Paella ohne Reis."),
+    ("Mi familia pregunta…", "…ob du schon „¿Qué tal?“ sagen kannst. Eine kleine Runde? 😄"),
+    ("Spanisch-Alarm 🚨", "Nur un ratito. Danach darfst du wieder auf Deutsch denken."),
+    ("Psst… 🤫", "Ein paar Wörter, und der Tag ist gerettet. Versprochen."),
+    ("¡Vamos, vamos! 💃", "Fünf Minuten Spanisch, und ich tanze für dich Flamenco. Schlecht, aber mit Liebe."),
+    ("Dein Zug steht am Gleis 🚂", "Der Schaffner wartet nicht ewig. ¡Todos a bordo!"),
+    ("Hoy toca español 📚", "Heißt: Heute ist Spanisch dran. Siehst du? Du lernst schon. 😉"),
+    ("Un besito por cada tarjeta 😘", "Kleiner Deal: Du lernst, ich zahle in Küsschen."),
+    ("Dein Azulejo wartet 🎨", "Noch ein paar Wörter, und er bekommt sein nächstes Muster."),
+    ("¿Estás ahí? 👀", "Hier ist dein Spanisch. Es sitzt auf dem Sofa und wartet auf dich."),
+]
+
+
 def remind(now=None):
-    """Her daily reminder, at the hour she picked in Einstellungen (meta reminder_hour), with today's story. Once a day,
-    and only if she hasn't studied yet that day. Returns what was sent, or None."""
+    """Her daily reminder, at the hour she picked in Einstellungen (meta reminder_hour): one of REMINDERS, a different one
+    each day. Once a day, and only if she hasn't studied yet that day. Returns what was sent, or None."""
     now = now or datetime.now()
     today = now.date().isoformat()
     with db() as con:
@@ -329,11 +346,10 @@ def remind(now=None):
         # anything she did today: an answer, a card, a verb form (the phone's clock, in ms)
         studied = con.execute("SELECT max(t) FROM (SELECT max(at) AS t FROM answers UNION ALL SELECT max(updated) FROM cards "
                               "UNION ALL SELECT max(updated) FROM verb_forms)").fetchone()[0]
-        story = con.execute("SELECT title, de FROM stories WHERE day = ? ORDER BY id DESC LIMIT 1", (today,)).fetchone()
     if studied and studied >= midnight:
         return None
-    msg = ({"title": f"Neue Geschichte: {story['title']} 📖", "body": f"{story['de']} · Und deine Karten für heute warten schon."} if story
-           else {"title": "¿Un ratito de español?", "body": "Deine Karten für heute warten schon. Ein paar Minuten reichen."})
+    title, body = REMINDERS[now.date().toordinal() % len(REMINDERS)]
+    msg = {"title": title, "body": body}
     push({**msg, "tag": "reminder"})
     return msg
 
