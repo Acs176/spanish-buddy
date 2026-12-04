@@ -5,7 +5,7 @@ import Postcards, { hasUnread } from "./Postcards.jsx";
 import Verbs, { kilnReady, verbCount } from "./Verbs.jsx";
 import Stories, { storyNew, markRead, StoryCard } from "./Story.jsx";
 import Posesivos from "./Posesivos.jsx";
-import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies, BrassDefs, Plaque } from "./Mosaic.jsx";
+import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies } from "./Mosaic.jsx";
 import { Welcome, Tour, NEWS, nextNews, markSeen } from "./Welcome.jsx";
 import { play, soundOn, setSound } from "./sound.js";
 import { startMusic, stopMusic, musicOn, setMusic, rasgueo } from "./music.js";
@@ -293,6 +293,8 @@ function Home({ words, progress, go, stories, calm, read }) {
   const due = dueCount(words, progress);
   const { learned } = countLearned(words, progress);
   const toNext = (MILESTONES[reached(learned)] ?? learned) - learned;
+  const from = MILESTONES[reached(learned) - 1] ?? 0, to = MILESTONES[reached(learned)];
+  const toPattern = to ? (learned - from) / (to - from) : 1; // how far along to the next pattern, 0..1
   const [unlock, setUnlock] = useState(() => unseen(learned)); // a new milestone on the tile: its unlock screen, once
   const [talking, setTalking] = useState(false);
   const poke = () => {
@@ -338,12 +340,14 @@ function Home({ words, progress, go, stories, calm, read }) {
           <p className="entry">Alle deine Wörter sind schon in den Karteikarten. Das nächste kommt bald von Adrián. 💛</p>
         </section>}
       <div className="progress">
-        {/* the tile with a brass plaque under it, as in a museum: how many words until its next pattern */}
+        {/* the tile, and under it a hairline of the way to its next pattern with how many words are left */}
         <button className="trophy-door" onClick={() => go("trophies")}
           aria-label={`Trophäenraum öffnen. ${learned} Wörter gelernt${toNext > 0 ? `, noch ${toNext} bis zum nächsten Muster` : ""}`}>
           <Mosaic learned={learned} size={104} />
-          <BrassDefs />
-          <Plaque size={1.17}>{toNext > 0 ? `noch ${toNext} ${toNext === 1 ? "Wort" : "Wörter"}` : `${learned} Wörter`}</Plaque>
+          <span className="door-next" style={{ "--p": toPattern }} aria-hidden="true">
+            <i />
+            {toNext > 0 ? <span><b>noch {toNext}</b> bis zum nächsten Muster</span> : <span><b>{learned}</b> Wörter, alle Muster</span>}
+          </span>
         </button>
         {/* today's goal as a train ticket, never the whole backlog: srs.js holds the rest back for the coming days */}
         <Ticket route={routeFor()} t={trip(words, progress)} onClick={() => go("ride")} />
