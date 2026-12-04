@@ -81,7 +81,7 @@ export const NEWS = [
   {
     id: "daily",
     steps: [
-      [".pc, .wotd", "Neu: An Tagen ohne Wort von mir liegt hier die Geschichte des Tages, als Postkarte, und danach ein neues Wort aus deinem Stapel. 📖"],
+      [".pc, .wotd", "Neu: An Tagen ohne Wort von mir liegt hier die Geschichte des Tages, als Postkarte: Tipp drauf, dann liest du sie. Danach liegt hier ein neues Wort aus deinem Stapel. 📖"],
       [".ticket", "Und das ist dein Tagesziel, als Zugticket: jeden Tag eine neue Strecke durch Spanien, höchstens 15 Karten. Tipp drauf und steig ein, mit jeder Karte fährt der Zug weiter. 🚂"],
       [".gear", "In den Einstellungen kannst du dir eine tägliche Erinnerung einschalten, zu deiner Uhrzeit. Sie kommt nur, wenn du an dem Tag noch nicht geübt hast. 🔔"],
     ],

@@ -20,28 +20,34 @@ export const storyNew = stories => {
 export const markRead = st => { if (st.day > seen()) set("storySeen", st.day); };
 
 // the story of the day on the home screen, as a postcard: a picture from its words on the front, its first sentence
-// handwritten on the back, a stamp with its day
+// handwritten on the back, a stamp with its day. The whole card is the way in: it floats a little, a handwritten
+// "weiterlesen" points on, and a tap lifts and turns it over before the story opens.
 export function StoryCard({ story, read }) {
+  const [going, setGoing] = useState(false);
   const day = new Date(story.day + "T12:00");
   const stamp = `${day.getDate()} ${day.toLocaleDateString("es-ES", { month: "short" }).replace(".", "").toUpperCase()}`;
+  const open = () => {
+    if (going) return;
+    setGoing(true);
+    setTimeout(() => read(story), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450);
+  };
   return (
-    <div className="pc-wrap">
-      <section className="pc" aria-label={`Geschichte des Tages: ${story.title}`}>
-        <div className="pc-front">
-          <Scene name={sceneFor(story)} label="" />
-          <h2 className="pc-title hand">{story.title}</h2>
-        </div>
-        <div className="pc-back">
-          <p className="hand">{story.sentences[0]?.es} …</p>
-          <div className="pc-post" aria-hidden="true">
-            <span className="pc-stamp"><svg viewBox="0 0 24 16" width="28" height="18"><path d="M1 15 8 5l4 5 3-3 8 8Z" fill="#e0b050" /></svg><b>{stamp}</b></span>
-            <svg viewBox="0 0 70 30" width="70" height="30"><circle cx="18" cy="15" r="12" fill="none" stroke="currentColor" strokeWidth="1.2" /><path d="M34 8q8-5 16 0t16 0M34 15q8-5 16 0t16 0M34 22q8-5 16 0t16 0" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>
-          </div>
-        </div>
-      </section>
-      <p className="pc-words">Neu heute: <b>{story.new.map(n => n.es).join(" · ")}</b></p>
-      <button className="btn primary" onClick={() => read(story)}>Weiterlesen</button>
-    </div>
+    <button className={`pc ${going ? "going" : ""}`} onClick={open} aria-label={`Geschichte des Tages lesen: ${story.title}`}>
+      <span className="pc-front">
+        <Scene name={sceneFor(story)} label="" />
+        <span className="pc-title hand">{story.title}</span>
+      </span>
+      <span className="pc-back">
+        <span className="pc-lines hand">
+          <span className="pc-sent">{story.sentences[0]?.es}</span>
+          <span className="pc-more">weiterlesen<svg viewBox="0 0 34 14" width="34" height="14" aria-hidden="true"><path d="M2 8c8-3 17-3 28-1m-6-5 7 5-7 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+        </span>
+        <span className="pc-post" aria-hidden="true">
+          <span className="pc-stamp"><svg viewBox="0 0 24 16" width="28" height="18"><path d="M1 15 8 5l4 5 3-3 8 8Z" fill="#e0b050" /></svg><b>{stamp}</b></span>
+          <svg viewBox="0 0 70 30" width="70" height="30"><circle cx="18" cy="15" r="12" fill="none" stroke="currentColor" strokeWidth="1.2" /><path d="M34 8q8-5 16 0t16 0M34 15q8-5 16 0t16 0M34 22q8-5 16 0t16 0" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>
+        </span>
+      </span>
+    </button>
   );
 }
 
