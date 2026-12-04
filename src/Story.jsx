@@ -22,6 +22,9 @@ export const markRead = st => { if (st.day > seen()) set("storySeen", st.day); }
 // the story of the day on the home screen, as a postcard: a picture from its words on the front, its first sentence
 // handwritten on the back, a stamp with its day. The whole card is the way in: it floats a little, a handwritten
 // "weiterlesen" points on, and a tap lifts and turns it over before the story opens.
+// the first sentence whole, so nothing reads as cut off; a long one stops at a word, with "…"
+const cut = (s, max = 60) => s.length <= max ? s : s.slice(0, s.lastIndexOf(" ", max)) + " …";
+
 export function StoryCard({ story, read }) {
   const [going, setGoing] = useState(false);
   const day = new Date(story.day + "T12:00");
@@ -35,11 +38,11 @@ export function StoryCard({ story, read }) {
     <button className={`pc ${going ? "going" : ""}`} onClick={open} aria-label={`Geschichte des Tages lesen: ${story.title}`}>
       <span className="pc-front">
         <Scene name={sceneFor(story)} label="" />
-        <span className="pc-title hand">{story.title}</span>
+        <span className={`pc-title hand ${story.title.length > 20 ? "long" : ""}`}>{story.title}</span>
       </span>
       <span className="pc-back">
         <span className="pc-lines hand">
-          <span className="pc-sent">{story.sentences[0]?.es}</span>
+          {cut(story.sentences[0]?.es ?? "")}
           <span className="pc-more">weiterlesen<svg viewBox="0 0 34 14" width="34" height="14" aria-hidden="true"><path d="M2 8c8-3 17-3 28-1m-6-5 7 5-7 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
         </span>
         <span className="pc-post" aria-hidden="true">
