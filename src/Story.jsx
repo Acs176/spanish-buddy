@@ -16,9 +16,12 @@ export const storyNew = stories => {
   return (stories.at(-1)?.day ?? "") > seen();
 };
 
-export default function Stories({ stories, done }) {
-  const [open, setOpen] = useState(null);
-  if (open) return <Story story={open} done={() => setOpen(null)} />;
+export const markRead = st => { if (st.day > seen()) set("storySeen", st.day); };
+
+// first: a story opened straight from the home screen; closing it goes back there, not to the list
+export default function Stories({ stories, done, first }) {
+  const [open, setOpen] = useState(first ?? null);
+  if (open) return <Story story={open} done={first ? done : () => setOpen(null)} />;
   const date = day => new Date(day + "T12:00").toLocaleDateString("de-DE", { day: "numeric", month: "long" });
   return (
     <div className="screen">
@@ -28,7 +31,7 @@ export default function Stories({ stories, done }) {
       {[...stories].reverse().map(st => (
         <button key={st.day + st.title} className="card item story-item" onClick={() => {
           setOpen(st); window.scrollTo(0, 0);
-          if (st.day > seen()) set("storySeen", st.day);
+          markRead(st);
         }}>
           <b>{st.title}</b>
           {st.day > seen() && <i className="dot" />}

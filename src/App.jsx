@@ -3,7 +3,7 @@ import Mascot from "./Adrian.jsx";
 import Angela from "./Angela.jsx";
 import Postcards, { hasUnread } from "./Postcards.jsx";
 import Verbs, { kilnReady, verbCount } from "./Verbs.jsx";
-import Stories, { storyNew } from "./Story.jsx";
+import Stories, { storyNew, markRead } from "./Story.jsx";
 import Posesivos from "./Posesivos.jsx";
 import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies } from "./Mosaic.jsx";
 import { Welcome, Tour, NEWS, nextNews, markSeen } from "./Welcome.jsx";
@@ -14,7 +14,6 @@ import Basics from "./Basics.jsx";
 import { get, set, logAnswer, addWord, waitingWords, auth, call, connect, pending, onPending, flush, restored, cachedData, fetchData, backupText } from "./store.js";
 
 // ---------- helpers ----------
-const DAY = 864e5;
 const shuffle = a => [...a].sort(() => Math.random() - 0.5); // ponytail: biased shuffle, fine for 4 options
 const pick = (arr, n, not) => shuffle(arr.filter(x => x !== not)).slice(0, n);
 
@@ -109,14 +108,6 @@ function useNow() {
 
 const localDay = d => d.toLocaleDateString("sv"); // "sv" formats as YYYY-MM-DD, in local time
 
-// shown when no word was added today; one per day, rotating
-const NO_WORD = [
-  ["¡Ay, caramba!", "Adrián hat dir heute noch keine palabra española del día geschickt. Schau nur, wie traurig er guckt! Stups ihn mal an, am besten mit einem Herz. 💌"],
-  ["¡Silencio total!", "Kein Wort von Adrián heute. Hat er's vergessen oder sucht er noch die perfekte… wie sagt man „Ausrede“? Genau: excusa. 😏"],
-  ["¡Paciencia!", "Das Wort des Tages steckt noch beim Postboten. Oder bei Adrián. Frag ihn ganz lieb, und bis dahin: eine Runde Karteikarten? 🐂"],
-  ["¡Alarma!", "Adrián schuldet dir heute ein Wort. Ein süßes Nachrichtchen wirkt Wunder, und Adrián strahlt wieder. 💛"],
-];
-
 // ---------- app ----------
 export default function App() {
   const [words, setWords] = useState(null);
@@ -126,6 +117,7 @@ export default function App() {
   const [unknownBasics, setUnknown] = useState(loadUnknown);
   const [sweep, setSweep] = useState("auto"); // the Kennst-du-die-schon screen: auto (when there are basics to sort), on, off
   const [splashing, setSplashing] = useState(true);
+  const [story, setStory] = useState(null); // a story opened from the home card
   // an announcement she hasn't seen (Welcome.jsx): the envelope (and its letter, if any) first, then its tour over the home screen
   const [news, setNews] = useState(() => { const n = nextNews(); return n && { n, stage: "letter" }; });
   // ponytail: mock splash, a fixed 2 s. Drop the timer once there is real loading to wait for.
@@ -179,12 +171,13 @@ export default function App() {
   if (screen === "post") return <Postcards done={home} />;
   if (screen === "verbs") return <Verbs done={home} />;
   if (screen === "posesivos") return <Posesivos words={deck} done={home} />;
-  if (screen === "story") return <Stories stories={stories} done={home} />;
+  if (screen === "story") return <Stories stories={stories} first={story} done={() => { setStory(null); home(); }} />;
   if (screen === "settings") return <Settings done={home} replay={replay} />;
   if (screen === "trophies") return <Trophies learned={countLearned(deck, progress).learned} done={home} />;
   if (screen === "list") return <WordList words={deck} progress={progress} done={home} />;
   return <>
-    <Home words={deck} progress={progress} go={setScreen} stories={stories} calm={news?.stage === "tour"} />
+    <Home words={deck} progress={progress} go={setScreen} stories={stories} calm={news?.stage === "tour"}
+      read={st => { markRead(st); setStory(st); setScreen("story"); window.scrollTo(0, 0); }} />
     {news?.stage === "tour" && <Tour key={news.n.id} steps={news.n.steps} done={seen} />}
   </>;
 }
@@ -222,7 +215,7 @@ const Bloom = ({ n }) => (
     ))}
   </span>
 );
-const Seal = () => <div className="seal" aria-label="Wort des Tages"><span>Wort<br />des Tages</span></div>;
+const Seal = ({ top = "Wort", bottom = "des Tages" }) => <div className="seal" aria-label={`${top} ${bottom}`}><span>{top}<br />{bottom}</span></div>;
 const Stamp = ({ now }) => (
   <time className="stamp" dateTime={localDay(now)}>
     <span>{now.toLocaleDateString("de-DE", { month: "short" })}</span>
@@ -282,7 +275,7 @@ const GAMES = [
   // a key falling, two raindrops beside it
   ["posesivos", "¿De quién es?", "mi, tu, su… mío, tuyo…", <><circle cx="9" cy="9" r="4.5" fill="#e0b050" /><circle cx="9" cy="9" r="1.5" fill="#fffdf8" /><path d="M12.2 12.2 20 20M16.5 16.5l-2 2M18.5 18.5l-1.5 1.5" /><path d="M19 3.5c-1 1.5-1.5 2.3-1.5 3a1.5 1.5 0 0 0 3 0c0-.7-.5-1.5-1.5-3ZM5 15.5c-.8 1.2-1.2 1.9-1.2 2.4a1.2 1.2 0 0 0 2.4 0c0-.5-.4-1.2-1.2-2.4Z" fill="#2f4f9d" stroke="none" /></>],
 ];
-function Home({ words, progress, go, stories, calm }) {
+function Home({ words, progress, go, stories, calm, read }) {
   const now = useNow();
   useEffect(() => { startMusic("casual"); return stopMusic; }, []);
   const [games, setGames] = useState(false);
@@ -291,7 +284,10 @@ function Home({ words, progress, go, stories, calm }) {
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1); // setDate, not now - DAY: DST days aren't 24h
   const wotds = words.filter(w => w.added === localDay(yesterday)); // a message can teach several
   const wotd = wotds[0];
-  const [emptyTitle, emptyMsg] = NO_WORD[Math.floor(now / DAY) % NO_WORD.length];
+  // no word from Adrián today: the card is never empty. Today's story while she hasn't read it, then the next word
+  // waiting in her deck, and only when both are done a quiet line.
+  const story = !wotd && fresh.story ? stories.at(-1) : null;
+  const next = !wotd && !story ? nextNew(words, progress) : null;
   const due = dueCount(words, progress);
   const { learned, total } = countLearned(words, progress);
   const toNext = (MILESTONES[reached(learned)] ?? learned) - learned;
@@ -328,16 +324,25 @@ function Home({ words, progress, go, stories, calm }) {
           <circle cx="12" cy="12" r="1.3" fill="#c4572f" />
         </svg>
       </button>
-      <Mascot mood={talking ? "talk" : wotd ? "idle" : "sad"} size={104} say={greeting(now)} onPoke={poke} />
-      {wotds.length > 1 ? <Deck words={wotds} now={now} /> : <section className={`card wotd ${wotd ? "" : "empty"}`}>
-        {wotd && <Seal />}
-        <Stamp now={now} />
-        {wotd ? <WordFace w={wotd} /> : <>
-          <h1>{emptyTitle}</h1>
+      <Mascot mood={talking ? "talk" : "idle"} size={104} say={greeting(now)} onPoke={poke} />
+      {wotds.length > 1 ? <Deck words={wotds} now={now} />
+        : wotd ? <section className="card wotd"><Seal /><Stamp now={now} /><WordFace w={wotd} /></section>
+        : story ? <section className="card wotd story-card">
+          <Seal top="Geschichte" />
+          <Stamp now={now} />
+          <h1>{story.title}</h1>
           <Orn />
-          <p className="entry">{emptyMsg}</p>
-        </>}
-      </section>}
+          <p className="entry">{story.de}</p>
+          <p className="new-words">neu: {story.new.map(n => n.es).join(", ")}</p>
+          <button className="btn primary" onClick={() => read(story)}>Lesen</button>
+        </section>
+        : next ? <section className="card wotd"><Seal top="Neu" bottom="für dich" /><Stamp now={now} /><WordFace w={next} /></section>
+        : <section className="card wotd empty">
+          <Stamp now={now} />
+          <h1>¡Todo al día!</h1>
+          <Orn />
+          <p className="entry">Alle deine Wörter sind schon in den Karteikarten. Das nächste kommt bald von Adrián. 💛</p>
+        </section>}
       <div className="progress">
         <button className="trophy-door" onClick={() => go("trophies")} aria-label="Trophäenraum öffnen"><Mosaic learned={learned} /></button>
         <p>

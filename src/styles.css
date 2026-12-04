@@ -83,6 +83,11 @@ h1, h2, p { margin: 0; }
 .de { color: var(--muted); font-size: 18px; font-weight: 600; }
 .wotd.empty h1 { font-size: 32px; }
 .wotd.empty .entry { text-align: center; }
+/* the story of the day on the home card: titles run long, so smaller than a word */
+.story-card h1 { font-size: 30px; line-height: 1.15; }
+.story-card .entry { text-align: center; font-style: italic; }
+.story-card .new-words { margin: 6px 0 16px; color: var(--muted); font-size: 14px; }
+.story-card .btn { width: auto; min-width: 160px; }
 .entry { text-align: left; font-family: ui-serif, "New York", Georgia, serif; font-size: 17px; line-height: 1.5; }
 .wotd .speak {
   width: 36px; height: 36px; padding: 0; border-radius: 50%; margin-left: 6px; vertical-align: middle; font-size: 18px;
