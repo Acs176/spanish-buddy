@@ -80,6 +80,14 @@ export const NEWS = [
   },
   {
     id: "daily",
+    say: "¡Angela, Post für dich!",
+    greeting: "Hi my love,",
+    letter: [
+      "It makes me quite happy to see you learning my language, to see each other making efforts for one another and I hope one soon day we will be able to speak with our families without issues.",
+      "I have updated your app with a couple small things with the purpose of making it more fun for you to use it :)",
+      "Du bedeutest mich so sehr.",
+    ],
+    sign: "Un besitooo!",
     steps: [
       [".pc, .wotd", "Neu: An Tagen ohne Wort von mir liegt hier die Geschichte des Tages, als Postkarte: Tipp drauf, dann liest du sie. Danach liegt hier ein neues Wort aus deinem Stapel. 📖"],
       [".ticket", "Und das ist dein Tagesziel, als Zugticket: jeden Tag eine neue Strecke durch Spanien, höchstens 15 Karten. Tipp drauf und steig ein, mit jeder Karte fährt der Zug weiter. 🚂"],
