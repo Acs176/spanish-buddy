@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Mascot from "./Adrian.jsx";
 import Angela from "./Angela.jsx";
 import Postcards, { hasUnread } from "./Postcards.jsx";
 import Verbs, { kilnReady, verbCount } from "./Verbs.jsx";
-import Stories, { storyNew, markRead } from "./Story.jsx";
+import Stories, { storyNew, markRead, StoryCard } from "./Story.jsx";
 import Posesivos from "./Posesivos.jsx";
 import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies } from "./Mosaic.jsx";
 import { Welcome, Tour, NEWS, nextNews, markSeen } from "./Welcome.jsx";
 import { play, soundOn, setSound } from "./sound.js";
 import { startMusic, stopMusic, musicOn, setMusic, rasgueo } from "./music.js";
-import { schedule, pickNext, dueCount, wait, stage, fromLeitner, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, minutes, nextNew } from "./srs.js";
+import { schedule, pickNext, dueCount, wait, stage, fromLeitner, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, nextNew } from "./srs.js";
 import Basics from "./Basics.jsx";
+import { Ticket, RouteLine, routeFor, trip, stampDay } from "./Ticket.jsx";
+const Ride = lazy(() => import("./Ride.jsx")); // three.js: loaded only once she boards
 import { get, set, logAnswer, addWord, waitingWords, auth, call, connect, pending, onPending, flush, restored, cachedData, fetchData, backupText } from "./store.js";
 
 // ---------- helpers ----------
@@ -167,6 +169,7 @@ export default function App() {
   const home = () => setScreen("home");
   const replay = () => { setScreen("home"); setNews({ n: NEWS[0], stage: "letter" }); };
   if (screen === "cards") return <TopicWall words={deck} progress={progress} review={review} done={home} />;
+  if (screen === "ride") return <Flashcards words={deck} all={deck} progress={progress} review={review} done={home} />;
   if (screen === "practice") return <Practice words={deck} progress={progress} done={home} />;
   if (screen === "post") return <Postcards done={home} />;
   if (screen === "verbs") return <Verbs done={home} />;
@@ -327,15 +330,7 @@ function Home({ words, progress, go, stories, calm, read }) {
       <Mascot mood={talking ? "talk" : "idle"} size={104} say={greeting(now)} onPoke={poke} />
       {wotds.length > 1 ? <Deck words={wotds} now={now} />
         : wotd ? <section className="card wotd"><Seal /><Stamp now={now} /><WordFace w={wotd} /></section>
-        : story ? <section className="card wotd story-card">
-          <Seal top="Heute" bottom="zum Lesen" />
-          <Stamp now={now} />
-          <h1>{story.title}</h1>
-          <Orn />
-          <p className="entry">{story.de}</p>
-          <p className="new-words">neu: {story.new.map(n => n.es).join(", ")}</p>
-          <button className="btn primary" onClick={() => read(story)}>Lesen</button>
-        </section>
+        : story ? <StoryCard story={story} read={read} />
         : next ? <section className="card wotd"><Seal top="Neu" bottom="für dich" /><Stamp now={now} /><WordFace w={next} /></section>
         : <section className="card wotd empty">
           <Stamp now={now} />
@@ -344,14 +339,11 @@ function Home({ words, progress, go, stories, calm, read }) {
           <p className="entry">Alle deine Wörter sind schon in den Karteikarten. Das nächste kommt bald von Adrián. 💛</p>
         </section>}
       <div className="progress">
-        <button className="trophy-door" onClick={() => go("trophies")} aria-label="Trophäenraum öffnen"><Mosaic learned={learned} /></button>
-        <p>
-          {/* today's goal, never the whole backlog: srs.js holds the rest back for the coming days */}
-          <b>{due ? `${due} ${due === 1 ? "Karte" : "Karten"}` : doneToday(progress) ? "Geschafft! ✓" : "Alles erledigt"}</b>
-          <span>{due ? `heute, etwa ${minutes(due)} Min · ` : doneToday(progress) ? "Tagesziel erreicht · " : ""}{learned} von {total} Wörtern gelernt</span>
-          {toNext > 0 && <small>noch {toNext} bis zum nächsten Muster</small>}
-        </p>
+        <button className="trophy-door" onClick={() => go("trophies")} aria-label="Trophäenraum öffnen"><Mosaic learned={learned} size={104} /></button>
+        {/* today's goal as a train ticket, never the whole backlog: srs.js holds the rest back for the coming days */}
+        <Ticket words={words} cards={progress} board={() => go("ride")} />
       </div>
+      <p className="home-learned">{learned} von {total} Wörtern gelernt{toNext > 0 && ` · noch ${toNext} bis zum nächsten Muster`}</p>
       <nav className="tabs">
         {[
           // baraja española: a fanned deck, espadas, copas
@@ -403,17 +395,36 @@ export const Top = ({ done, progress }) => (
 );
 
 // ---------- flashcards ----------
-function Flashcards({ words, progress, review, done }) {
+// today's train above the cards (Ticket.jsx, Ride.jsx): it moves on with every card that counts towards the goal.
+// all: her whole deck, so a topic's round shows the same train as "Alles mischen".
+function RidePanel({ all, cards }) {
+  const route = routeFor(), t = trip(all, cards);
+  const most = useRef(0);
+  most.current = Math.max(most.current, t.arrived ? 1 : t.pos); // within a round the train never rolls back
+  return (
+    <section className={`ride ${t.arrived ? "arrived" : ""}`}>
+      <div className="tk-band"><b>Billete · {route[0]} → {route[4]}</b><time>{stampDay()}</time></div>
+      <Suspense fallback={<div className="ride-fallback"><RouteLine pos={most.current} route={route} /></div>}>
+        <Ride pos={most.current} route={route} arrived={t.arrived} />
+      </Suspense>
+      <p className="ride-info">{t.arrived ? `¡Llegamos a ${route[4]}!` : t.left ? `noch ${t.left} ${t.left === 1 ? "Karte" : "Karten"} bis ${route[4]}` : "Heute fährt kein Zug mehr"}</p>
+    </section>
+  );
+}
+
+function Flashcards({ words, all, progress, review, done }) {
   const [it, setIt] = useState(() => pickNext(words, progress)); // the card on screen stays put while you look at it
   const [answered, setAnswered] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [back, setBack] = useState(null); // the word on the back: it keeps the old one while the card turns back, so the next answer isn't spoiled
   const [mood, setMood] = useState("idle");
   useEffect(() => { if (!it && answered) play("done"); }, [it, answered]);
+  // the same place in both layouts below, so the train keeps going when the last card is done
+  const head = <><Top done={done} /><RidePanel all={all ?? words} cards={progress} /></>;
 
   if (!it) return (
     <div className="screen center">
-      <Top done={done} />
+      {head}
       <Duo adrian="happy" angela="happy" say={!answered ? "Heute ist nichts mehr fällig. ¡Hasta mañana!" : doneToday(progress) >= GOAL ? "¡Tagesziel geschafft! ¡Hasta mañana!" : "¡Genial! Alles wiederholt!"} />
       <button className="btn primary" onClick={done}>Weiter</button>
     </div>
@@ -434,8 +445,8 @@ function Flashcards({ words, progress, review, done }) {
 
   return (
     <div className="screen">
-      <Top done={done} progress={answered / (answered + dueCount(words, progress, now))} />
-      <Duo angela={mood} />
+      {head}
+      <Duo angela={mood} size={64} />
       <div className={`flip ${flipped ? "flipped" : ""}`} onClick={() => { setFlipped(true); setBack(w); if (!flipped) speak(w.es); }}>
         <div className="face front card">
           {it.dir === "prod" ? <>
@@ -491,7 +502,7 @@ const Icon = ({ children, size = 24 }) => (
 // the Karteikarten tab: all due cards at once, or one tile = one topic; the glaze rises as its words are learned
 function TopicWall({ words, progress, review, done }) {
   const [topic, setTopic] = useState(null);
-  if (topic) return <Flashcards words={topic === "all" ? words : words.filter(w => w.topic === topic)} progress={progress} review={review} done={() => setTopic(null)} />;
+  if (topic) return <Flashcards words={topic === "all" ? words : words.filter(w => w.topic === topic)} all={words} progress={progress} review={review} done={() => setTopic(null)} />;
   const due = dueCount(words, progress);
   return (
     <div className="screen">

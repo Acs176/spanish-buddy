@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Speak, Top, Orn, speak } from "./App.jsx";
 import { Quiz } from "./Postcards.jsx";
 import { get, set } from "./store.js";
+import Scene, { sceneFor } from "./Scenes.jsx";
 
 // all stories from sync.py, newest first; one is written each day. built from her words plus 3 new ones, which are marked; tap a sentence to hear it and see the German
 const bare = es => es.replace(/^(el|la|los|las|un|una)\s+/i, ""); // "el café" is "un café" in the text
@@ -17,6 +18,32 @@ export const storyNew = stories => {
 };
 
 export const markRead = st => { if (st.day > seen()) set("storySeen", st.day); };
+
+// the story of the day on the home screen, as a postcard: a picture from its words on the front, its first sentence
+// handwritten on the back, a stamp with its day
+export function StoryCard({ story, read }) {
+  const day = new Date(story.day + "T12:00");
+  const stamp = `${day.getDate()} ${day.toLocaleDateString("es-ES", { month: "short" }).replace(".", "").toUpperCase()}`;
+  return (
+    <div className="pc-wrap">
+      <section className="pc" aria-label={`Geschichte des Tages: ${story.title}`}>
+        <div className="pc-front">
+          <Scene name={sceneFor(story)} label="" />
+          <h2 className="pc-title hand">{story.title}</h2>
+        </div>
+        <div className="pc-back">
+          <p className="hand">{story.sentences[0]?.es} …</p>
+          <div className="pc-post" aria-hidden="true">
+            <span className="pc-stamp"><svg viewBox="0 0 24 16" width="28" height="18"><path d="M1 15 8 5l4 5 3-3 8 8Z" fill="#e0b050" /></svg><b>{stamp}</b></span>
+            <svg viewBox="0 0 70 30" width="70" height="30"><circle cx="18" cy="15" r="12" fill="none" stroke="currentColor" strokeWidth="1.2" /><path d="M34 8q8-5 16 0t16 0M34 15q8-5 16 0t16 0M34 22q8-5 16 0t16 0" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>
+          </div>
+        </div>
+      </section>
+      <p className="pc-new">Neu heute: <b>{story.new.map(n => n.es).join(" · ")}</b></p>
+      <button className="btn primary" onClick={() => read(story)}>Weiterlesen</button>
+    </div>
+  );
+}
 
 // first: a story opened straight from the home screen; closing it goes back there, not to the list
 export default function Stories({ stories, done, first }) {
