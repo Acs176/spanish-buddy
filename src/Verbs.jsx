@@ -4,7 +4,7 @@ import Angela from "./Angela.jsx";
 import LockEmUp from "./LockEmUp.jsx";
 import Kiln, { PETAL, Tile, TileDefs, paintBricks } from "./Kiln.jsx";
 import { Duo, Orn, Speak, Top, speak } from "./App.jsx";
-import VERBS, { BASE, PER_FORM, PEOPLE, PETALS, SLOTS, active, finished, fire, key, leftToday, makeRound, paint, petals, states, toNext, unlocked, verbWords, waiting } from "./verbs.js";
+import VERBS, { ALL, BASE, PER_FORM, PEOPLE, PETALS, SLOTS, active, finished, fire, key, leftToday, makeRound, paint, petals, states, toNext, unlocked, verbWords, waiting } from "./verbs.js";
 import { check, today } from "./srs.js";
 import { play } from "./sound.js";
 import { startMusic, stopMusic } from "./music.js";
@@ -12,7 +12,7 @@ import { get, set } from "./store.js";
 
 // petals painted per form, see paint() in verbs.js
 const load = () => get("verbs", {});
-export const verbCount = () => verbWords(load()); // its fired forms count as learned words on the home screen
+export const verbCount = () => verbWords(load(), get("verbCards", {})); // verb forms she has count as learned words on the home screen
 export const kilnReady = () => waiting(load(), today()).length > 0; // yesterday's petals wait in the kiln: red dot on the game
 const save = p => set("verbs", p);
 const any = a => a[Math.floor(Math.random() * a.length)];
@@ -37,7 +37,6 @@ const WHO = [Angela, Mascot, LockEmUp, Both];
 const Who = ({ p, ...rest }) => { const C = WHO[p]; return <C {...rest} />; };
 const NAMES = ["Angela", "Adrián", "Mr. Lock 'em up", "los dos"];
 const CLS = ["yo", "tu", "el", "nos"];
-const ALL = [...PEOPLE, "vosotros", "ellos"]; // the whole present on the verb's card, the ones not played yet greyed out // each person's colour in styles.css
 const FLY = ["#d9683a", "#476fc4", "#4f9150", "#8d55a4"];
 
 // the game happens in the workshop: a brick wall in warm light behind every page

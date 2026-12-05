@@ -3,6 +3,7 @@ import Mascot from "./Adrian.jsx";
 import Angela from "./Angela.jsx";
 import Postcards, { hasUnread } from "./Postcards.jsx";
 import Verbs, { kilnReady, verbCount } from "./Verbs.jsx";
+import VerbCards, { verbCardsDue } from "./VerbCards.jsx";
 import Stories, { storyNew, markRead, StoryCard } from "./Story.jsx";
 import Posesivos from "./Posesivos.jsx";
 import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies } from "./Mosaic.jsx";
@@ -172,6 +173,7 @@ export default function App() {
   if (screen === "practice") return <Practice words={deck} progress={progress} done={home} />;
   if (screen === "post") return <Postcards done={home} />;
   if (screen === "verbs") return <Verbs done={home} />;
+  if (screen === "verbcards") return <VerbCards done={home} />;
   if (screen === "posesivos") return <Posesivos words={deck} done={home} />;
   if (screen === "story") return <Stories stories={stories} first={story} done={() => { setStory(null); home(); }} />;
   if (screen === "settings") return <Settings done={home} replay={replay} />;
@@ -185,11 +187,8 @@ export default function App() {
 }
 
 // ---------- home ----------
-// words graduated out of the learning steps, plus the verb forms she has mastered in ¿Quién?
-const countLearned = (words, progress) => {
-  const vc = verbCount();
-  return { learned: words.filter(w => progress[w.id]?.st === "review").length + vc.learned, total: words.length + vc.total };
-};
+// words graduated out of the learning steps, plus the verb forms she has (¿Quién? or Verbkarten, see verbWords)
+const countLearned = (words, progress) => ({ learned: words.filter(w => progress[w.id]?.st === "review").length + verbCount() });
 export const Orn = () => (
   <div className="orn" aria-hidden="true">
     <i />
@@ -356,6 +355,8 @@ function Home({ words, progress, go, stories, calm, read }) {
         {[
           // baraja española: a fanned deck, espadas, copas
           ["cards", "Karteikarten", <><rect x="6.5" y="4" width="11" height="16" rx="1.6" transform="rotate(-15 12 21)" fill="#dfe5f1" /><rect x="6.5" y="4" width="11" height="16" rx="1.6" transform="rotate(15 12 21)" fill="#f4d9cd" /><rect x="6.5" y="4" width="11" height="16" rx="1.6" fill="#fffdf8" /><circle cx="12" cy="12" r="3.4" fill="#e0b050" /><circle cx="12" cy="12" r="1.2" fill="#c4572f" stroke="none" /></>, due],
+          // a verb's present on a card: the people, and their endings in red
+          ["verbcards", "Verben", <><rect x="4.5" y="3" width="15" height="18" rx="1.6" fill="#fffdf8" /><path d="M8 8h4.5M8 12h4.5M8 16h4.5" /><path d="M14.5 8h2M14.5 12h2M14.5 16h2" stroke="#c4572f" strokeWidth="2.2" /></>, verbCardsDue()],
           // a die, opens the sheet of games
           ["games", "Spiele", <><rect x="4" y="4" width="16" height="16" rx="3" fill="#fffdf8" /><g fill="#c4572f" stroke="none"><circle cx="8.5" cy="8.5" r="1.6" /><circle cx="15.5" cy="15.5" r="1.6" /></g><circle cx="12" cy="12" r="1.6" fill="#e0b050" stroke="none" /><g fill="#2f4f9d" stroke="none"><circle cx="15.5" cy="8.5" r="1.6" /><circle cx="8.5" cy="15.5" r="1.6" /></g></>],
           ["list", "Alle Wörter", <><path d="M5.5 3h13c0 7-2.4 10.5-6.5 10.5S5.5 10 5.5 3Z" fill="#e0b050" /><path d="M12 13.5V19M8 21h8" /></>],

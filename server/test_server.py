@@ -76,6 +76,7 @@ ops = [
     {"k": "cards", "id": "hoy:p", "v": {"st": "learn", "step": 1, "ease": 2.5, "lapses": 0, "due": 1.7e12, "seen": 20396}, "at": 0},
     {"k": "misses", "id": "hoy", "v": 2, "at": 0},
     {"k": "verbs", "id": "ser:0", "v": {"n": 3, "day": 20390, "fired": 3}, "at": 0},
+    {"k": "verbCards", "id": "tener:4", "v": card, "at": 0},
     {"k": "mosaicDates", "id": "10", "v": "2026-11-02", "at": 0},
     {"k": "read", "id": "pc1", "at": 0}, {"k": "posSeen", "id": "llaves", "at": 0}, {"k": "seen", "id": "welcome", "at": 0},
     {"k": "basicsNew", "id": "yo", "at": 0},
@@ -87,14 +88,16 @@ ops = [
     {"k": "answer", "v": {"id": "a3", "word": "hoy", "mode": "cards"}, "at": 7},         # no rating
     {"k": "cards", "id": "hoy", "v": {**card, "st": "lost"}, "at": 9},                   # bad state
     {"k": "nope", "v": 1, "at": 1}, {"k": "misses", "id": "hoy", "v": "2", "at": 1},
+    {"k": "verbCards", "id": "tener:4", "v": {**card, "st": "lost"}, "at": 9},          # bad state
 ]
 s, r, _ = call("POST", "/api/sync", {"ops": ops})
-assert s == 200 and [x["i"] for x in r["rejected"]] == [14, 15, 16, 17, 18] and r["applied"] == 14, r
+assert s == 200 and [x["i"] for x in r["rejected"]] == [15, 16, 17, 18, 19, 20] and r["applied"] == 15, r
 s, p, _ = call("GET", "/api/progress")
 assert p["empty"] is False and p["cards"]["hoy"] == card and p["cards"]["hoy:p"]["due"] == 1.7e12 and "ivl" not in p["cards"]["hoy:p"]
 assert p["misses"] == {"hoy": 2} and p["verbs"] == {"ser:0": {"n": 3, "day": 20390, "fired": 3}} and p["mosaicDates"] == {"10": "2026-11-02"}
 assert p["read"] == ["pc1"] and p["posSeen"] == ["llaves"] and p["seen"] == ["welcome"] and p["basicsNew"] == ["yo"]
 assert p["sound"] == "off" and p["mosaic"] == "1" and p["storySeen"] == "2026-11-01"
+assert p["verbCards"] == {"tener:4": card}
 
 # newest write wins, whatever order it arrives in; resending is harmless
 newer = {**card, "ivl": 10, "due": 20406}

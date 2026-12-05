@@ -50,23 +50,32 @@ function items(words, cards) {
   });
 }
 
-// what is waiting: learning cards (due now or within the learn-ahead window), reviews due today, and today's new cards
+// what is waiting among items ({ key }), for any deck: learning cards (due now or within the learn-ahead window),
+// reviews due today oldest first, and new cards. Reviews and new cards together stop at goal cards answered today.
+// fresh(left): the new cards for today, at most left of them.
+export function queue(items, cards, now, day, fresh, goal = GOAL) {
+  const byDue = (a, b) => cards[a.key].due - cards[b.key].due;
+  const left = Math.max(0, goal - doneToday(cards, day));
+  const rev = items.filter(i => cards[i.key]?.st === "review" && cards[i.key].due <= day).sort(byDue).slice(0, left);
+  return {
+    learn: items.filter(i => cards[i.key]?.st === "learn" && cards[i.key].due <= now + LEARN_AHEAD * MIN).sort(byDue),
+    rev,
+    fresh: fresh(left - rev.length),
+  };
+}
+// the next card to show: learning cards that are due, then reviews, then new cards, then a learning card ahead of time
+export const first = ({ learn, rev, fresh }, cards, now) => learn[0] && cards[learn[0].key].due <= now ? learn[0] : rev[0] ?? fresh[0] ?? learn[0] ?? null;
+export const size = q => q.learn.length + q.rev.length + q.fresh.length;
+
 function queues(words, cards, now, day) {
   const all = items(words, cards);
   const buried = i => cards[i.dir === "rec" ? i.w.id + PROD : i.w.id]?.last === day; // the other card of this word was answered today
   const open = all.filter(i => !buried(i));
-  const byDue = (a, b) => cards[a.key].due - cards[b.key].due;
   const newToday = dir => all.filter(i => i.dir === dir && cards[i.key]?.seen === day).length;
   // basic words she didn't know yet (Basics.jsx) wait behind Adrián's words
   const fresh = (dir, cap) => open.filter(i => i.dir === dir && !cards[i.key]).sort((a, b) => !!a.w.basic - !!b.w.basic).slice(0, Math.max(0, cap - newToday(dir)));
   // the goal counts every card answered today, in any topic: a topic's deck shares it with "Alles mischen"
-  const left = Math.max(0, GOAL - doneToday(cards, day));
-  const rev = open.filter(i => cards[i.key]?.st === "review" && cards[i.key].due <= day).sort(byDue).slice(0, left);
-  return {
-    learn: open.filter(i => cards[i.key]?.st === "learn" && cards[i.key].due <= now + LEARN_AHEAD * MIN).sort(byDue),
-    rev,
-    fresh: [...fresh("rec", NEW_PER_DAY), ...fresh("prod", PROD_PER_DAY)].slice(0, left - rev.length), // oldest words first, like Anki
-  };
+  return queue(open, cards, now, day, n => [...fresh("rec", NEW_PER_DAY), ...fresh("prod", PROD_PER_DAY)].slice(0, n)); // oldest words first, like Anki
 }
 
 // cards answered today (each card once, however often it came back in its learning steps)
@@ -77,17 +86,8 @@ export const minutes = n => Math.max(1, Math.round(n / 6));
 // the next word she hasn't started, Adrián's before the basic ones: shown on the home screen on a day with no new word
 export const nextNew = (words, cards) => words.filter(w => !cards[w.id]).sort((a, b) => !!a.basic - !!b.basic)[0];
 
-export function dueCount(words, cards, now = Date.now(), day = today(now)) {
-  const q = queues(words, cards, now, day);
-  return q.learn.length + q.rev.length + q.fresh.length;
-}
-
-// the next card to show: learning cards that are due, then reviews, then new cards, then a learning card ahead of time
-export function pickNext(words, cards, now = Date.now(), day = today(now)) {
-  const { learn, rev, fresh } = queues(words, cards, now, day);
-  if (learn[0] && cards[learn[0].key].due <= now) return learn[0];
-  return rev[0] ?? fresh[0] ?? learn[0] ?? null;
-}
+export const dueCount = (words, cards, now = Date.now(), day = today(now)) => size(queues(words, cards, now, day));
+export const pickNext = (words, cards, now = Date.now(), day = today(now)) => first(queues(words, cards, now, day), cards, now);
 
 // the text under a rating button: how long until this card comes back
 export function wait(card, now = Date.now(), day = today(now)) {

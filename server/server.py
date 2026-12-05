@@ -129,6 +129,13 @@ CREATE TABLE IF NOT EXISTS verb_forms (           -- ¿Quién? petals, see paint
   n INTEGER NOT NULL, fired INTEGER NOT NULL, day INTEGER NOT NULL,
   updated INTEGER NOT NULL,
   PRIMARY KEY (verb, person));
+CREATE TABLE IF NOT EXISTS verb_cards (           -- Verbkarten: every verb form as a flashcard, scheduled like cards
+  verb TEXT NOT NULL, person INTEGER NOT NULL CHECK (person BETWEEN 0 AND 5),
+  st TEXT NOT NULL CHECK (st IN ('learn', 'review')),
+  step INTEGER, ivl REAL, ease REAL NOT NULL, due REAL NOT NULL,
+  lapses INTEGER NOT NULL DEFAULT 0, seen INTEGER, last INTEGER,
+  updated INTEGER NOT NULL,
+  PRIMARY KEY (verb, person));
 CREATE TABLE IF NOT EXISTS milestones (           -- azulejo patterns unveiled (Mosaic.jsx), by words learned
   words INTEGER PRIMARY KEY, unveiled_on TEXT NOT NULL, updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS seen (                 -- things opened once: postcards, possessive nouns, announcements
@@ -345,7 +352,7 @@ def remind(now=None):
         midnight = datetime.combine(now.date(), datetime.min.time()).timestamp() * 1000
         # anything she did today: an answer, a card, a verb form (the phone's clock, in ms)
         studied = con.execute("SELECT max(t) FROM (SELECT max(at) AS t FROM answers UNION ALL SELECT max(updated) FROM cards "
-                              "UNION ALL SELECT max(updated) FROM verb_forms)").fetchone()[0]
+                              "UNION ALL SELECT max(updated) FROM verb_forms UNION ALL SELECT max(updated) FROM verb_cards)").fetchone()[0]
     if studied and studied >= midnight:
         return None
     title, body = REMINDERS[now.date().toordinal() % len(REMINDERS)]
@@ -382,6 +389,17 @@ def num(v, nullable=True):
     return v
 
 
+CARD = ["st", "step", "ivl", "ease", "due", "lapses", "seen", "last"]
+
+
+def card(v):
+    """A flashcard from srs.js (a word's or a verb form's), as CARD's values."""
+    if v.get("st") not in ("learn", "review"):
+        raise ValueError("bad card")
+    return (v["st"], num(v.get("step")), num(v.get("ivl")), num(v.get("ease"), False), num(v.get("due"), False),
+            num(v.get("lapses", 0), False), num(v.get("seen")), num(v.get("last")))
+
+
 def apply_op(con, op):
     """One change from the phone. Raises ValueError (or IntegrityError) for something that can never apply."""
     k, at = op.get("k"), num(op.get("at"), False)
@@ -392,11 +410,10 @@ def apply_op(con, op):
         f"WHERE excluded.updated >= {table}.updated")
     if k == "cards":
         w, p = (oid[:-2], "p") if oid.endswith(":p") else (oid, "r")
-        if v.get("st") not in ("learn", "review"):
-            raise ValueError("bad card")
-        con.execute(lww("cards", ["word_id", "dir", "st", "step", "ivl", "ease", "due", "lapses", "seen", "last"], ["word_id", "dir"]),
-                    (w, p, v["st"], num(v.get("step")), num(v.get("ivl")), num(v.get("ease"), False), num(v.get("due"), False),
-                     num(v.get("lapses", 0), False), num(v.get("seen")), num(v.get("last")), at))
+        con.execute(lww("cards", ["word_id", "dir", *CARD], ["word_id", "dir"]), (w, p, *card(v), at))
+    elif k == "verbCards":
+        verb, person = str(oid).rsplit(":", 1)
+        con.execute(lww("verb_cards", ["verb", "person", *CARD], ["verb", "person"]), (verb, int(person), *card(v), at))
     elif k == "misses":
         con.execute(lww("misses", ["word_id", "n"], ["word_id"]), (str(oid), num(v, False), at))
     elif k == "verbs":
@@ -436,6 +453,7 @@ def progress(con):
                   for r in con.execute("SELECT * FROM cards")},
         "misses": {r["word_id"]: r["n"] for r in con.execute("SELECT word_id, n FROM misses")},
         "verbs": {f"{r['verb']}:{r['person']}": {"n": r["n"], "day": r["day"], "fired": r["fired"]} for r in con.execute("SELECT * FROM verb_forms")},
+        "verbCards": {f"{r['verb']}:{r['person']}": clean(r, ("verb", "person", "updated")) for r in con.execute("SELECT * FROM verb_cards")},
         "mosaicDates": {str(r["words"]): r["unveiled_on"] for r in con.execute("SELECT * FROM milestones")},
         "basicsNew": [r[0] for r in con.execute("SELECT word_id FROM basics_new ORDER BY updated, rowid")],
         **{k: [r[0] for r in con.execute("SELECT ref FROM seen WHERE kind = ? ORDER BY updated, rowid", (kind,))] for k, kind in SETS.items()},

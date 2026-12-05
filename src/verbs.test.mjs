@@ -1,15 +1,16 @@
 // run: node src/verbs.test.mjs
 import assert from "node:assert/strict";
-import VERBS, { PEOPLE, PETALS, RIVAL, active, daily, SLOTS, key, fill, paint, petals, states, finished, waiting, fire, unlocked, toNext, leftToday, makeRound, verbTexts, verbWords } from "./verbs.js";
+import { schedule } from "./srs.js";
+import VERBS, { ALL, VGOAL, VNEW, verbsDue, nextVerb, cardLine, PEOPLE, PETALS, RIVAL, active, daily, SLOTS, key, fill, paint, petals, states, finished, waiting, fire, unlocked, toNext, leftToday, makeRound, verbTexts, verbWords } from "./verbs.js";
 
 // the data: six forms, and every line has one gap and a translation per person
 for (const v of VERBS) {
   assert.equal(new Set(v.forms).size, 6, v.id);
   for (const l of v.lines) {
     assert.equal(l.es.split("___").length, 2, l.es);
-    assert.equal(l.de.length, PEOPLE.length, l.es);
+    assert.equal(l.de.length, ALL.length, l.es);
   }
-  for (const p of PEOPLE.keys()) assert.ok(v.lines.filter(l => l.de[p]).length >= 2, `${v.id} ${PEOPLE[p]}`);
+  for (const p of ALL.keys()) assert.ok(v.lines.filter(l => l.de[p]).length >= 2, `${v.id} ${PEOPLE[p]}`);
 }
 
 // the form is capitalised only when it opens the sentence
@@ -106,10 +107,14 @@ const r2 = makeRound(VERBS.slice(0, 4), eight, 10);
 assert.equal(r2.length, 8);
 assert.equal(r2.filter(q => q.kind !== "quien").length, 4);
 
-// verb forms count as words: soy fired is 1, soy and eres fired finish ser, so 3; 4 verbs on the wall, yo and tú: 12
-assert.deepEqual(verbWords({}), { learned: 0, total: 12 });
-assert.deepEqual(verbWords({ "ser:0": { n: 3, day: 1, fired: 3 }, "ser:1": { n: 3, day: 1, fired: 2 } }), { learned: 1, total: 12 });
-assert.equal(verbWords({ "ser:0": { n: 3, day: 1, fired: 3 }, "ser:1": { n: 3, day: 1, fired: 3 } }).learned, 3);
+// verb forms count as words: soy fired is 1, soy and eres fired finish ser, so 3
+const fired = { n: 3, day: 1, fired: 3 }, graduated = { st: "review", ivl: 1, ease: 2.5, lapses: 0, due: 2 }, lapsed = { ...graduated, st: "learn" };
+assert.equal(verbWords({}), 0);
+assert.equal(verbWords({ "ser:0": fired, "ser:1": { n: 3, day: 1, fired: 2 } }), 1);
+assert.equal(verbWords({ "ser:0": fired, "ser:1": fired }), 3);
+// or by its verb card, once: soy both ways is still 1; a lapsed card doesn't count; all six cards bring the infinitive
+assert.equal(verbWords({ "ser:0": fired }, { "ser:0": graduated, "ser:4": graduated, "ser:5": lapsed }), 2);
+assert.equal(verbWords({}, Object.fromEntries(ALL.map((_, p) => ["tener:" + p, graduated]))), 7);
 
 // everything spoken in the game has a text to voice
 const texts = verbTexts();
@@ -134,3 +139,29 @@ assert.ok(r3.every(q => q.p < 3 && q.de)); // nosotros isn't in yet
 for (const q of makeRound(unlocked(two), two, 5, VERBS[0])) assert.ok(q.de, q.sentence);
 
 console.log("verbs ok");
+
+// Verbkarten: every form, no game needed. The first day brings ser, all six forms in order; the next day estar
+{
+  const now = Date.UTC(2026, 9, 17, 12), MIN = 6e4, DAY_MS = 864e5;
+  const day = Math.floor((now - new Date(now).getTimezoneOffset() * MIN - 4 * 36e5) / DAY_MS);
+  assert.equal(verbsDue({}, now, day), VNEW);
+  assert.deepEqual([nextVerb({}, now, day).key, nextVerb({}, now, day).p], ["ser:0", 0]);
+  // answer every card Good until nothing is left today
+  const study = (cs, t, d) => { for (let it = nextVerb(cs, t, d); it; it = nextVerb(cs, t, d)) cs = { ...cs, [it.key]: schedule(cs[it.key], 3, t, d) }; return cs; };
+  let cs = study({}, now, day);
+  assert.deepEqual(Object.keys(cs), ALL.map((_, p) => "ser:" + p));
+  assert.ok(Object.values(cs).every(c => c.st === "review"));
+  assert.equal(verbsDue(cs, now, day), 0); // one verb a day
+  cs = study(cs, now + DAY_MS, day + 1);
+  assert.equal(Object.keys(cs).filter(k => k.startsWith("estar:")).length, 6);
+  assert.equal(Object.keys(cs).filter(k => k.startsWith("ser:") && cs[k].last === day + 1).length, 6); // ser came back too
+  // the goal: a backlog of reviews stops at VGOAL a day, and leaves no room for a new verb
+  const late = Object.fromEntries(VERBS.slice(0, 4).flatMap(v => ALL.map((_, p) => [key(v, p), { st: "review", ivl: 3, ease: 2.5, lapses: 0, due: day - 1, seen: 0 }])));
+  assert.equal(verbsDue(late, now, day), VGOAL);
+  // every form of every verb has a sentence, and it changes from day to day when there is more than one
+  for (const v of VERBS) for (const p of ALL.keys()) assert.ok(cardLine(v, p, day).de[p], key(v, p));
+  assert.notEqual(cardLine(VERBS[1], 4, day).es, cardLine(VERBS[1], 4, day + 1).es);
+  // and every card sentence has a text to voice
+  for (const v of VERBS) for (const p of ALL.keys()) for (const l of v.lines.filter(l => l.de[p])) assert.ok(texts.includes(fill(l, v.forms[p])));
+}
+console.log("verb cards ok");

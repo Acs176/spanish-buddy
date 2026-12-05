@@ -1,10 +1,12 @@
 // The verbs on the tile wall (Verbs.jsx), in teaching order; see unlocked(). Add the next one at the end and sync.py voices it.
-// forms: yo, tú, él/ella, nosotros, vosotros, ellos. Only PEOPLE are played so far; the other forms are the wrong answers.
-// lines: ___ takes the form; de has one translation per person. A null skips the line for that person: yo and tú lines
-// have no gendered words (they fit both of them), él is Mr. Lock 'em up, nosotros is the two of them.
-import { pickHard } from "./srs.js";
+// forms: yo, tú, él/ella, nosotros, vosotros, ellos. The game plays PEOPLE; the verb cards (Verbkarten) all six.
+// lines: ___ takes the form; de has one translation per person (ALL). A null skips the line for that person: yo and tú
+// lines have no gendered words (they fit both of them), él is Mr. Lock 'em up, nosotros is the two of them, vosotros and
+// ellos are Adrián's family.
+import { pickHard, queue, first, size, today } from "./srs.js";
 
 export const PEOPLE = ["yo", "tú", "él", "nosotros"]; // yo = Angela, tú = Adrián, él = Mr. Lock 'em up, nosotros = both
+export const ALL = [...PEOPLE, "vosotros", "ellos"];
 export const BASE = 2; // yo and tú paint the big petals and finish a tile; the others glaze its edges, see active()
 const ARRIVE = [0, 0, 2, 4]; // finished tiles before each person joins the workshop
 export const RIVAL = [1, 0, 1, 0]; // whose form is always among the options: eres/es, soy/somos
@@ -20,111 +22,124 @@ const VERBS = [
     id: "ser", de: "sein (was etwas ist)",
     forms: ["soy", "eres", "es", "somos", "sois", "son"],
     lines: [
-      { es: "___ muy importante.", de: ["Ich bin sehr wichtig.", "Du bist sehr wichtig.", "Er ist sehr wichtig.", null] },
-      { es: "___ un quesito.", de: ["Ich bin ein Käsestückchen.", "Du bist ein Käsestückchen.", "Er ist ein Käsestückchen.", null] },
-      { es: "___ la persona más dulce del mundo.", de: ["Ich bin der süßeste Mensch der Welt.", "Du bist der süßeste Mensch der Welt.", "Er ist der süßeste Mensch der Welt.", null] },
-      { es: "___ un poco gruñón.", de: [null, null, "Er ist ein bisschen grummelig.", null] },
-      { es: "___ un buen equipo.", de: [null, null, null, "Wir sind ein gutes Team."] },
-      { es: "___ muy felices.", de: [null, null, null, "Wir sind sehr glücklich."] },
+      { es: "___ muy importante.", de: ["Ich bin sehr wichtig.", "Du bist sehr wichtig.", "Er ist sehr wichtig.", null, null, null] },
+      { es: "___ un quesito.", de: ["Ich bin ein Käsestückchen.", "Du bist ein Käsestückchen.", "Er ist ein Käsestückchen.", null, null, null] },
+      { es: "___ la persona más dulce del mundo.", de: ["Ich bin der süßeste Mensch der Welt.", "Du bist der süßeste Mensch der Welt.", "Er ist der süßeste Mensch der Welt.", null, null, null] },
+      { es: "___ un poco gruñón.", de: [null, null, "Er ist ein bisschen grummelig.", null, null, null] },
+      { es: "___ un buen equipo.", de: [null, null, null, "Wir sind ein gutes Team.", "Ihr seid ein gutes Team.", "Sie sind ein gutes Team."] },
+      { es: "___ muy felices.", de: [null, null, null, "Wir sind sehr glücklich.", "Ihr seid sehr glücklich.", "Sie sind sehr glücklich."] },
+      { es: "¿___ de Madrid?", de: [null, null, null, null, "Seid ihr aus Madrid?", "Sind sie aus Madrid?"] },
+      { es: "___ muy simpáticos.", de: [null, null, null, null, "Ihr seid sehr nett.", "Sie sind sehr nett."] },
     ],
   },
   {
     id: "estar", de: "sein (wie und wo)",
     forms: ["estoy", "estás", "está", "estamos", "estáis", "están"],
     lines: [
-      { es: "___ en la cocina.", de: ["Ich bin in der Küche.", "Du bist in der Küche.", "Er ist in der Küche.", "Wir sind in der Küche."] },
-      { es: "¿___ arriba o abajo?", de: ["Bin ich oben oder unten?", "Bist du oben oder unten?", "Ist er oben oder unten?", "Sind wir oben oder unten?"] },
-      { es: "Ahora ___ aquí.", de: ["Jetzt bin ich hier.", "Jetzt bist du hier.", "Jetzt ist er hier.", "Jetzt sind wir hier."] },
+      { es: "___ en la cocina.", de: ["Ich bin in der Küche.", "Du bist in der Küche.", "Er ist in der Küche.", "Wir sind in der Küche.", "Ihr seid in der Küche.", "Sie sind in der Küche."] },
+      { es: "¿___ arriba o abajo?", de: ["Bin ich oben oder unten?", "Bist du oben oder unten?", "Ist er oben oder unten?", "Sind wir oben oder unten?", "Seid ihr oben oder unten?", "Sind sie oben oder unten?"] },
+      { es: "Ahora ___ aquí.", de: ["Jetzt bin ich hier.", "Jetzt bist du hier.", "Jetzt ist er hier.", "Jetzt sind wir hier.", "Jetzt seid ihr hier.", "Jetzt sind sie hier."] },
+      { es: "¿Cómo ___?", de: [null, null, null, null, "Wie geht es euch?", "Wie geht es ihnen?"] },
     ],
   },
   {
     id: "tener", de: "haben",
     forms: ["tengo", "tienes", "tiene", "tenemos", "tenéis", "tienen"],
     lines: [
-      { es: "___ hambre.", de: ["Ich habe Hunger.", "Du hast Hunger.", "Er hat Hunger.", "Wir haben Hunger."] },
-      { es: "___ un quesito en la cocina.", de: ["Ich habe ein Käsestückchen in der Küche.", "Du hast ein Käsestückchen in der Küche.", "Er hat ein Käsestückchen in der Küche.", "Wir haben ein Käsestückchen in der Küche."] },
-      { es: "Hoy ___ mucho queso.", de: ["Heute habe ich viel Käse.", "Heute hast du viel Käse.", "Heute hat er viel Käse.", "Heute haben wir viel Käse."] },
+      { es: "___ hambre.", de: ["Ich habe Hunger.", "Du hast Hunger.", "Er hat Hunger.", "Wir haben Hunger.", "Ihr habt Hunger.", "Sie haben Hunger."] },
+      { es: "___ un quesito en la cocina.", de: ["Ich habe ein Käsestückchen in der Küche.", "Du hast ein Käsestückchen in der Küche.", "Er hat ein Käsestückchen in der Küche.", "Wir haben ein Käsestückchen in der Küche.", "Ihr habt ein Käsestückchen in der Küche.", "Sie haben ein Käsestückchen in der Küche."] },
+      { es: "Hoy ___ mucho queso.", de: ["Heute habe ich viel Käse.", "Heute hast du viel Käse.", "Heute hat er viel Käse.", "Heute haben wir viel Käse.", "Heute habt ihr viel Käse.", "Heute haben sie viel Käse."] },
+      { es: "___ una casa muy bonita.", de: [null, null, null, null, "Ihr habt ein sehr schönes Haus.", "Sie haben ein sehr schönes Haus."] },
     ],
   },
   {
     id: "ir", de: "gehen, fahren",
     forms: ["voy", "vas", "va", "vamos", "vais", "van"],
     lines: [
-      { es: "___ a la cocina.", de: ["Ich gehe in die Küche.", "Du gehst in die Küche.", "Er geht in die Küche.", "Wir gehen in die Küche."] },
-      { es: "Mañana ___ a Madrid.", de: ["Morgen fahre ich nach Madrid.", "Morgen fährst du nach Madrid.", "Morgen fährt er nach Madrid.", "Morgen fahren wir nach Madrid."] },
-      { es: "Ahora ___ a la habitación.", de: ["Jetzt gehe ich ins Zimmer.", "Jetzt gehst du ins Zimmer.", "Jetzt geht er ins Zimmer.", "Jetzt gehen wir ins Zimmer."] },
+      { es: "___ a la cocina.", de: ["Ich gehe in die Küche.", "Du gehst in die Küche.", "Er geht in die Küche.", "Wir gehen in die Küche.", "Ihr geht in die Küche.", "Sie gehen in die Küche."] },
+      { es: "Mañana ___ a Madrid.", de: ["Morgen fahre ich nach Madrid.", "Morgen fährst du nach Madrid.", "Morgen fährt er nach Madrid.", "Morgen fahren wir nach Madrid.", "Morgen fahrt ihr nach Madrid.", "Morgen fahren sie nach Madrid."] },
+      { es: "Ahora ___ a la habitación.", de: ["Jetzt gehe ich ins Zimmer.", "Jetzt gehst du ins Zimmer.", "Jetzt geht er ins Zimmer.", "Jetzt gehen wir ins Zimmer.", "Jetzt geht ihr ins Zimmer.", "Jetzt gehen sie ins Zimmer."] },
+      { es: "¿___ a la playa?", de: [null, null, null, null, "Geht ihr an den Strand?", "Gehen sie an den Strand?"] },
     ],
   },
   {
     id: "querer", de: "wollen, mögen",
     forms: ["quiero", "quieres", "quiere", "queremos", "queréis", "quieren"],
     lines: [
-      { es: "___ un quesito.", de: ["Ich will ein Käsestückchen.", "Du willst ein Käsestückchen.", "Er will ein Käsestückchen.", "Wir wollen ein Käsestückchen."] },
-      { es: "___ un beso.", de: ["Ich will einen Kuss.", "Du willst einen Kuss.", "Er will einen Kuss.", "Wir wollen einen Kuss."] },
-      { es: "Hoy ___ dormir mucho.", de: ["Heute will ich viel schlafen.", "Heute willst du viel schlafen.", "Heute will er viel schlafen.", "Heute wollen wir viel schlafen."] },
+      { es: "___ un quesito.", de: ["Ich will ein Käsestückchen.", "Du willst ein Käsestückchen.", "Er will ein Käsestückchen.", "Wir wollen ein Käsestückchen.", "Ihr wollt ein Käsestückchen.", "Sie wollen ein Käsestückchen."] },
+      { es: "___ un beso.", de: ["Ich will einen Kuss.", "Du willst einen Kuss.", "Er will einen Kuss.", "Wir wollen einen Kuss.", null, null] },
+      { es: "Hoy ___ dormir mucho.", de: ["Heute will ich viel schlafen.", "Heute willst du viel schlafen.", "Heute will er viel schlafen.", "Heute wollen wir viel schlafen.", "Heute wollt ihr viel schlafen.", "Heute wollen sie viel schlafen."] },
+      { es: "¿___ un café?", de: [null, null, null, null, "Wollt ihr einen Kaffee?", "Wollen sie einen Kaffee?"] },
     ],
   },
   {
     id: "poder", de: "können",
     forms: ["puedo", "puedes", "puede", "podemos", "podéis", "pueden"],
     lines: [
-      { es: "Hoy ___ cocinar.", de: ["Heute kann ich kochen.", "Heute kannst du kochen.", "Heute kann er kochen.", "Heute können wir kochen."] },
-      { es: "¿___ venir mañana?", de: ["Kann ich morgen kommen?", "Kannst du morgen kommen?", "Kann er morgen kommen?", "Können wir morgen kommen?"] },
-      { es: "Ahora no ___ hablar.", de: ["Jetzt kann ich nicht reden.", "Jetzt kannst du nicht reden.", "Jetzt kann er nicht reden.", "Jetzt können wir nicht reden."] },
+      { es: "Hoy ___ cocinar.", de: ["Heute kann ich kochen.", "Heute kannst du kochen.", "Heute kann er kochen.", "Heute können wir kochen.", "Heute könnt ihr kochen.", "Heute können sie kochen."] },
+      { es: "¿___ venir mañana?", de: ["Kann ich morgen kommen?", "Kannst du morgen kommen?", "Kann er morgen kommen?", "Können wir morgen kommen?", "Könnt ihr morgen kommen?", "Können sie morgen kommen?"] },
+      { es: "Ahora no ___ hablar.", de: ["Jetzt kann ich nicht reden.", "Jetzt kannst du nicht reden.", "Jetzt kann er nicht reden.", "Jetzt können wir nicht reden.", "Jetzt könnt ihr nicht reden.", "Jetzt können sie nicht reden."] },
+      { es: "¿___ hablar más despacio?", de: [null, null, null, null, "Könnt ihr langsamer sprechen?", "Können sie langsamer sprechen?"] },
     ],
   },
   {
     id: "hacer", de: "machen",
     forms: ["hago", "haces", "hace", "hacemos", "hacéis", "hacen"],
     lines: [
-      { es: "Hoy ___ la cena.", de: ["Heute mache ich das Abendessen.", "Heute machst du das Abendessen.", "Heute macht er das Abendessen.", "Heute machen wir das Abendessen."] },
-      { es: "¿Qué ___ ahora?", de: ["Was mache ich jetzt?", "Was machst du jetzt?", "Was macht er jetzt?", "Was machen wir jetzt?"] },
-      { es: "___ muchas cosas.", de: ["Ich mache viele Dinge.", "Du machst viele Dinge.", "Er macht viele Dinge.", "Wir machen viele Dinge."] },
+      { es: "Hoy ___ la cena.", de: ["Heute mache ich das Abendessen.", "Heute machst du das Abendessen.", "Heute macht er das Abendessen.", "Heute machen wir das Abendessen.", "Heute macht ihr das Abendessen.", "Heute machen sie das Abendessen."] },
+      { es: "¿Qué ___ ahora?", de: ["Was mache ich jetzt?", "Was machst du jetzt?", "Was macht er jetzt?", "Was machen wir jetzt?", "Was macht ihr jetzt?", "Was machen sie jetzt?"] },
+      { es: "___ muchas cosas.", de: ["Ich mache viele Dinge.", "Du machst viele Dinge.", "Er macht viele Dinge.", "Wir machen viele Dinge.", "Ihr macht viele Dinge.", "Sie machen viele Dinge."] },
+      { es: "Los domingos ___ paella.", de: [null, null, null, null, "Sonntags macht ihr Paella.", "Sonntags machen sie Paella."] },
     ],
   },
   {
     id: "saber", de: "wissen, können",
     forms: ["sé", "sabes", "sabe", "sabemos", "sabéis", "saben"],
     lines: [
-      { es: "No ___ nada.", de: ["Ich weiß nichts.", "Du weißt nichts.", "Er weiß nichts.", "Wir wissen nichts."] },
-      { es: "___ cocinar muy bien.", de: ["Ich kann sehr gut kochen.", "Du kannst sehr gut kochen.", "Er kann sehr gut kochen.", "Wir können sehr gut kochen."] },
-      { es: "Ahora ___ dónde está la cocina.", de: ["Jetzt weiß ich, wo die Küche ist.", "Jetzt weißt du, wo die Küche ist.", "Jetzt weiß er, wo die Küche ist.", "Jetzt wissen wir, wo die Küche ist."] },
+      { es: "No ___ nada.", de: ["Ich weiß nichts.", "Du weißt nichts.", "Er weiß nichts.", "Wir wissen nichts.", "Ihr wisst nichts.", "Sie wissen nichts."] },
+      { es: "___ cocinar muy bien.", de: ["Ich kann sehr gut kochen.", "Du kannst sehr gut kochen.", "Er kann sehr gut kochen.", "Wir können sehr gut kochen.", "Ihr könnt sehr gut kochen.", "Sie können sehr gut kochen."] },
+      { es: "Ahora ___ dónde está la cocina.", de: ["Jetzt weiß ich, wo die Küche ist.", "Jetzt weißt du, wo die Küche ist.", "Jetzt weiß er, wo die Küche ist.", "Jetzt wissen wir, wo die Küche ist.", "Jetzt wisst ihr, wo die Küche ist.", "Jetzt wissen sie, wo die Küche ist."] },
+      { es: "¿___ dónde está la estación?", de: [null, null, null, null, "Wisst ihr, wo der Bahnhof ist?", "Wissen sie, wo der Bahnhof ist?"] },
     ],
   },
   {
     id: "decir", de: "sagen",
     forms: ["digo", "dices", "dice", "decimos", "decís", "dicen"],
     lines: [
-      { es: "___ la verdad.", de: ["Ich sage die Wahrheit.", "Du sagst die Wahrheit.", "Er sagt die Wahrheit.", "Wir sagen die Wahrheit."] },
-      { es: "Siempre ___ que sí.", de: ["Ich sage immer ja.", "Du sagst immer ja.", "Er sagt immer ja.", "Wir sagen immer ja."] },
-      { es: "¿Qué ___ ahora?", de: ["Was sage ich jetzt?", "Was sagst du jetzt?", "Was sagt er jetzt?", "Was sagen wir jetzt?"] },
+      { es: "___ la verdad.", de: ["Ich sage die Wahrheit.", "Du sagst die Wahrheit.", "Er sagt die Wahrheit.", "Wir sagen die Wahrheit.", "Ihr sagt die Wahrheit.", "Sie sagen die Wahrheit."] },
+      { es: "Siempre ___ que sí.", de: ["Ich sage immer ja.", "Du sagst immer ja.", "Er sagt immer ja.", "Wir sagen immer ja.", "Ihr sagt immer ja.", "Sie sagen immer ja."] },
+      { es: "¿Qué ___ ahora?", de: ["Was sage ich jetzt?", "Was sagst du jetzt?", "Was sagt er jetzt?", "Was sagen wir jetzt?", "Was sagt ihr jetzt?", "Was sagen sie jetzt?"] },
+      { es: "___ que soy muy simpática.", de: [null, null, null, null, "Ihr sagt, dass ich sehr nett bin.", "Sie sagen, dass ich sehr nett bin."] },
     ],
   },
   {
     id: "ver", de: "sehen",
     forms: ["veo", "ves", "ve", "vemos", "veis", "ven"],
     lines: [
-      { es: "___ la cocina desde aquí.", de: ["Ich sehe die Küche von hier aus.", "Du siehst die Küche von hier aus.", "Er sieht die Küche von hier aus.", "Wir sehen die Küche von hier aus."] },
-      { es: "Hoy ___ una película.", de: ["Heute schaue ich einen Film.", "Heute schaust du einen Film.", "Heute schaut er einen Film.", "Heute schauen wir einen Film."] },
-      { es: "Ahora ___ el mar.", de: ["Jetzt sehe ich das Meer.", "Jetzt siehst du das Meer.", "Jetzt sieht er das Meer.", "Jetzt sehen wir das Meer."] },
+      { es: "___ la cocina desde aquí.", de: ["Ich sehe die Küche von hier aus.", "Du siehst die Küche von hier aus.", "Er sieht die Küche von hier aus.", "Wir sehen die Küche von hier aus.", "Ihr seht die Küche von hier aus.", "Sie sehen die Küche von hier aus."] },
+      { es: "Hoy ___ una película.", de: ["Heute schaue ich einen Film.", "Heute schaust du einen Film.", "Heute schaut er einen Film.", "Heute schauen wir einen Film.", "Heute schaut ihr einen Film.", "Heute schauen sie einen Film."] },
+      { es: "Ahora ___ el mar.", de: ["Jetzt sehe ich das Meer.", "Jetzt siehst du das Meer.", "Jetzt sieht er das Meer.", "Jetzt sehen wir das Meer.", "Jetzt seht ihr das Meer.", "Jetzt sehen sie das Meer."] },
+      { es: "¿___ las fotos?", de: [null, null, null, null, "Seht ihr die Fotos?", "Sehen sie die Fotos?"] },
     ],
   },
   {
     id: "venir", de: "kommen",
     forms: ["vengo", "vienes", "viene", "venimos", "venís", "vienen"],
     lines: [
-      { es: "Mañana ___ a Madrid.", de: ["Morgen komme ich nach Madrid.", "Morgen kommst du nach Madrid.", "Morgen kommt er nach Madrid.", "Morgen kommen wir nach Madrid."] },
-      { es: "___ de la cocina.", de: ["Ich komme aus der Küche.", "Du kommst aus der Küche.", "Er kommt aus der Küche.", "Wir kommen aus der Küche."] },
-      { es: "Hoy ___ muy tarde.", de: ["Heute komme ich sehr spät.", "Heute kommst du sehr spät.", "Heute kommt er sehr spät.", "Heute kommen wir sehr spät."] },
+      { es: "Mañana ___ a Madrid.", de: ["Morgen komme ich nach Madrid.", "Morgen kommst du nach Madrid.", "Morgen kommt er nach Madrid.", "Morgen kommen wir nach Madrid.", "Morgen kommt ihr nach Madrid.", "Morgen kommen sie nach Madrid."] },
+      { es: "___ de la cocina.", de: ["Ich komme aus der Küche.", "Du kommst aus der Küche.", "Er kommt aus der Küche.", "Wir kommen aus der Küche.", "Ihr kommt aus der Küche.", "Sie kommen aus der Küche."] },
+      { es: "Hoy ___ muy tarde.", de: ["Heute komme ich sehr spät.", "Heute kommst du sehr spät.", "Heute kommt er sehr spät.", "Heute kommen wir sehr spät.", "Heute kommt ihr sehr spät.", "Heute kommen sie sehr spät."] },
+      { es: "¿___ a cenar?", de: [null, null, null, null, "Kommt ihr zum Abendessen?", "Kommen sie zum Abendessen?"] },
     ],
   },
   {
     id: "dar", de: "geben",
     forms: ["doy", "das", "da", "damos", "dais", "dan"],
     lines: [
-      { es: "___ un besito.", de: ["Ich gebe ein Küsschen.", "Du gibst ein Küsschen.", "Er gibt ein Küsschen.", "Wir geben ein Küsschen."] },
-      { es: "Mañana ___ una fiesta.", de: ["Morgen gebe ich eine Party.", "Morgen gibst du eine Party.", "Morgen gibt er eine Party.", "Morgen geben wir eine Party."] },
-      { es: "Siempre ___ las gracias.", de: ["Ich bedanke mich immer.", "Du bedankst dich immer.", "Er bedankt sich immer.", "Wir bedanken uns immer."] },
+      { es: "___ un besito.", de: ["Ich gebe ein Küsschen.", "Du gibst ein Küsschen.", "Er gibt ein Küsschen.", "Wir geben ein Küsschen.", "Ihr gebt ein Küsschen.", "Sie geben ein Küsschen."] },
+      { es: "Mañana ___ una fiesta.", de: ["Morgen gebe ich eine Party.", "Morgen gibst du eine Party.", "Morgen gibt er eine Party.", "Morgen geben wir eine Party.", "Morgen gebt ihr eine Party.", "Morgen geben sie eine Party."] },
+      { es: "Siempre ___ las gracias.", de: ["Ich bedanke mich immer.", "Du bedankst dich immer.", "Er bedankt sich immer.", "Wir bedanken uns immer.", "Ihr bedankt euch immer.", "Sie bedanken sich immer."] },
+      { es: "Siempre me ___ mucha comida.", de: [null, null, null, null, "Ihr gebt mir immer viel Essen.", "Sie geben mir immer viel Essen."] },
     ],
   },
 ];
@@ -163,14 +178,13 @@ export const waiting = (painted, day) => VERBS.flatMap(v => PEOPLE.map((_, p) =>
 export const fire = (painted, day) => Object.fromEntries(Object.entries(painted).map(([k, c]) => [k, c.day < day ? { ...c, fired: c.n } : c]));
 // she starts with four verbs; every finished tile brings the next one onto the wall
 export const unlocked = painted => VERBS.slice(0, START + done(painted));
-// for the home screen's word count: each form with its petals fired is a word, and the infinitive once the tile is finished.
-// The total grows with the wall: per unlocked verb, the infinitive plus a form for each person in the workshop.
-export const verbWords = painted => {
-  const vs = unlocked(painted), n = active(painted);
-  const learned = vs.reduce((sum, v) => sum + (finished(v, painted) ? 1 : 0)
-    + PEOPLE.slice(0, n).filter((_, p) => (painted[key(v, p)]?.fired ?? 0) >= PER_FORM).length, 0);
-  return { learned, total: vs.length * (1 + n) };
-};
+// for the home screen's word count: a form is a word once she has it either way, its petals fired in the game or its
+// verb card graduated (cards: the Verbkarten), counted once. The infinitive once the tile is finished or all six cards are.
+// A card that lapses stops counting until it graduates again, like a word; fired petals stay.
+export const verbWords = (painted, cards = {}) => VERBS.reduce((sum, v) => {
+  const has = ALL.map((_, p) => (painted[key(v, p)]?.fired ?? 0) >= PER_FORM || cards[key(v, p)]?.st === "review");
+  return sum + has.filter(Boolean).length + (finished(v, painted) || ALL.every((_, p) => cards[key(v, p)]?.st === "review") ? 1 : 0);
+}, 0);
 // petals still to paint on the tile closest to done, the next unlock; 0: one is fully painted and only needs the kiln
 export const toNext = painted => Math.min(...unlocked(painted).filter(v => !finished(v, painted)).map(v => PETALS - petals(v, painted)));
 // petals she can still paint today: what's left of the day's allowance, if the wall has room for that many
@@ -222,5 +236,20 @@ export function makeRound(verbs, painted, day, focus) {
 export const verbTexts = () => VERBS.flatMap(v => [
   v.id,
   ...v.forms, // all six: the verb's card shows the whole present, even the people not played yet
-  ...v.lines.flatMap(l => PEOPLE.flatMap((_, p) => l.de[p] ? [fill(l, v.forms[p])] : [])),
+  ...v.lines.flatMap(l => l.de.flatMap((de, p) => de ? [fill(l, v.forms[p])] : [])),
 ]);
+
+// ---------- Verbkarten ----------
+// Every form of every verb, as flashcards of its own deck (VerbCards.jsx), scheduled like the words (srs.js) but apart
+// from them: their own daily goal, nothing to unlock in the game first. A new verb a day, its six forms together, in
+// the wall's order. cards: { "tener:4": card }, the same card shape as the words.
+export const VGOAL = 15, VNEW = 6;
+const forms = VERBS.flatMap(v => ALL.map((_, p) => ({ key: key(v, p), v, p })));
+const vqueue = (cards, now, day) => {
+  const started = forms.filter(i => cards[i.key]?.seen === day).length;
+  return queue(forms, cards, now, day, n => forms.filter(i => !cards[i.key]).slice(0, Math.max(0, Math.min(n, VNEW - started))), VGOAL);
+};
+export const verbsDue = (cards, now = Date.now(), day = today(now)) => size(vqueue(cards, now, day));
+export const nextVerb = (cards, now = Date.now(), day = today(now)) => first(vqueue(cards, now, day), cards, now);
+// the card's sentence: one of the form's lines, a different one on another day
+export const cardLine = (v, p, day = today()) => { const ls = v.lines.filter(l => l.de[p]); return ls[(day + p) % ls.length]; };
