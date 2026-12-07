@@ -3,5 +3,7 @@ Description=Spanish Buddy: back up the database to GitHub
 
 [Service]
 Type=oneshot
-User=ubuntu
+User=spanishbuddy
+UMask=0022
+ReadWritePaths=/srv/spanish-buddy/data /srv/spanish-buddy/backup-repo /var/lib/spanishbuddy
 ExecStart=/bin/sh /srv/spanish-buddy/backup.sh

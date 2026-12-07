@@ -8,12 +8,17 @@
 # Notifications need the VAPID private key there too, copied from the Mac's Keychain without showing it:
 #   security find-generic-password -s spanish-buddy-vapid -w | ssh -i ~/.ssh/id_oracle ubuntu@51.170.52.105 'k=$(cat); sudo sed -i "/^VAPID_PRIVATE=/d" /etc/spanish-buddy.env; echo "VAPID_PRIVATE=$k" | sudo tee -a /etc/spanish-buddy.env >/dev/null; sudo systemctl restart spanish-buddy'
 # A new VM: restore the database from the backup, see server/deploy/backup.sh.
+# The VM is locked down (harden.sh, with Nibelung): the services run as the user spanishbuddy, which owns only the data
+# and the backup repo, under a sandbox.conf drop-in. The code stays ubuntu's, read-only to the services. The units here
+# match that; this script never hands the data back to ubuntu.
 set -e
 HOST=ubuntu@51.170.52.105
 SSH="ssh -i $HOME/.ssh/id_oracle"
 NODE=v22.22.0
 cd "$(dirname "$0")/.."
-$SSH $HOST 'sudo mkdir -p /srv/spanish-buddy/data /etc/caddy/sites && sudo chown -R ubuntu:ubuntu /srv/spanish-buddy
+$SSH $HOST 'id spanishbuddy >/dev/null 2>&1 || { echo "no user spanishbuddy: run harden.sh on the VM first"; exit 1; }
+  sudo mkdir -p /srv/spanish-buddy/data /srv/spanish-buddy/backup-repo /etc/caddy/sites && sudo chown ubuntu:ubuntu /srv/spanish-buddy
+  sudo chown -R spanishbuddy:spanishbuddy /srv/spanish-buddy/data /srv/spanish-buddy/backup-repo
   [ -f /etc/spanish-buddy.env ] || { printf "SB_TOKEN=%s\nSB_ADMIN_TOKEN=%s\n" "$(openssl rand -hex 12)" "$(openssl rand -hex 16)" | sudo tee /etc/spanish-buddy.env >/dev/null; sudo chmod 600 /etc/spanish-buddy.env; }'
 rsync -az -e "$SSH" server/server.py server/deploy/backup.sh package.json package-lock.json $HOST:/srv/spanish-buddy/
 rsync -az -e "$SSH" server/deploy/ $HOST:/tmp/spanish-buddy-deploy/
