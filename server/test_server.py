@@ -78,6 +78,7 @@ ops = [
     {"k": "verbs", "id": "ser:0", "v": {"n": 3, "day": 20390, "fired": 3}, "at": 0},
     {"k": "verbCards", "id": "tener:4", "v": card, "at": 0},
     {"k": "mosaicDates", "id": "10", "v": "2026-11-02", "at": 0},
+    {"k": "diary", "id": "20792", "v": {"from": "Bilbao", "to": "Barcelona", "cards": 15, "at": 1.7e12}, "at": 0},
     {"k": "read", "id": "pc1", "at": 0}, {"k": "posSeen", "id": "llaves", "at": 0}, {"k": "seen", "id": "welcome", "at": 0},
     {"k": "basicsNew", "id": "yo", "at": 0},
     {"k": "sound", "v": "off", "at": 0}, {"k": "mosaic", "v": "1", "at": 0}, {"k": "storySeen", "v": "2026-11-01", "at": 0},
@@ -89,15 +90,17 @@ ops = [
     {"k": "cards", "id": "hoy", "v": {**card, "st": "lost"}, "at": 9},                   # bad state
     {"k": "nope", "v": 1, "at": 1}, {"k": "misses", "id": "hoy", "v": "2", "at": 1},
     {"k": "verbCards", "id": "tener:4", "v": {**card, "st": "lost"}, "at": 9},          # bad state
+    {"k": "diary", "id": "20793", "v": {"cards": 15}, "at": 1},                          # no route
 ]
 s, r, _ = call("POST", "/api/sync", {"ops": ops})
-assert s == 200 and [x["i"] for x in r["rejected"]] == [15, 16, 17, 18, 19, 20] and r["applied"] == 15, r
+assert s == 200 and [x["i"] for x in r["rejected"]] == [16, 17, 18, 19, 20, 21, 22] and r["applied"] == 16, r
 s, p, _ = call("GET", "/api/progress")
 assert p["empty"] is False and p["cards"]["hoy"] == card and p["cards"]["hoy:p"]["due"] == 1.7e12 and "ivl" not in p["cards"]["hoy:p"]
 assert p["misses"] == {"hoy": 2} and p["verbs"] == {"ser:0": {"n": 3, "day": 20390, "fired": 3}} and p["mosaicDates"] == {"10": "2026-11-02"}
 assert p["read"] == ["pc1"] and p["posSeen"] == ["llaves"] and p["seen"] == ["welcome"] and p["basicsNew"] == ["yo"]
 assert p["sound"] == "off" and p["mosaic"] == "1" and p["storySeen"] == "2026-11-01"
 assert p["verbCards"] == {"tener:4": card}
+assert p["diary"] == {"20792": {"from": "Bilbao", "to": "Barcelona", "cards": 15, "at": 1.7e12}}
 
 # newest write wins, whatever order it arrives in; resending is harmless
 newer = {**card, "ivl": 10, "due": 20406}

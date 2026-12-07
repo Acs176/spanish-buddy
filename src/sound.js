@@ -46,6 +46,15 @@ const SOUNDS = {
   shimmer() { for (let i = 0; i < 26; i++) { const at = 3 * (i / 26) ** 1.6; tone(1700 + Math.random() * 2600, at, .7, "sine", .05 * (1 - at / 3.4)); } },
   sparkle() { for (let i = 0; i < 9; i++) tone(2000 + Math.random() * 2200, i * .05, .5, "sine", .045); },
   ding() { tone(1047, 0, .9, "sine", .12); tone(1568, .05, .9, "sine", .08); },
+  // the rubber stamp hitting the passport (Passport.jsx): a dull knock of wood on paper
+  stamp() {
+    const c = ac(), n = c.sampleRate * .25, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0), t = c.currentTime;
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = "lowpass"; f.frequency.value = 700; g.gain.setValueAtTime(.9, t); g.gain.exponentialRampToValueAtTime(.001, t + .22);
+    s.buffer = b; s.connect(f).connect(g).connect(c.destination); s.start();
+    tone(140, 0, .2, "sine", .8).frequency.exponentialRampToValueAtTime(52, t + .16);
+  },
 };
 
 export function play(name) {

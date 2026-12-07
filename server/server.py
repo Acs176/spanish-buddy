@@ -138,6 +138,9 @@ CREATE TABLE IF NOT EXISTS verb_cards (           -- Verbkarten: every verb form
   PRIMARY KEY (verb, person));
 CREATE TABLE IF NOT EXISTS milestones (           -- azulejo patterns unveiled (Mosaic.jsx), by words learned
   words INTEGER PRIMARY KEY, unveiled_on TEXT NOT NULL, updated INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS diary (                -- the train passport (Passport.jsx): one stamp per day the train arrived
+  day INTEGER PRIMARY KEY, route_from TEXT NOT NULL, route_to TEXT NOT NULL, cards INTEGER NOT NULL, stamped INTEGER NOT NULL,
+  updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS seen (                 -- things opened once: postcards, possessive nouns, announcements
   kind TEXT NOT NULL CHECK (kind IN ('postcard', 'posesivo', 'welcome')),
   ref TEXT NOT NULL, updated INTEGER NOT NULL,
@@ -424,6 +427,11 @@ def apply_op(con, op):
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(v)):
             raise ValueError("bad date")
         con.execute(lww("milestones", ["words", "unveiled_on"], ["words"]), (int(oid), v, at))
+    elif k == "diary":
+        if not (v.get("from") and v.get("to")):
+            raise ValueError("bad stamp")
+        con.execute(lww("diary", ["day", "route_from", "route_to", "cards", "stamped"], ["day"]),
+                    (int(oid), str(v["from"]), str(v["to"]), num(v.get("cards"), False), num(v.get("at"), False), at))
     elif k in SETS:
         con.execute("INSERT INTO seen (kind, ref, updated) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", (SETS[k], str(oid), at))
     elif k == "basicsNew":
@@ -455,6 +463,8 @@ def progress(con):
         "verbs": {f"{r['verb']}:{r['person']}": {"n": r["n"], "day": r["day"], "fired": r["fired"]} for r in con.execute("SELECT * FROM verb_forms")},
         "verbCards": {f"{r['verb']}:{r['person']}": clean(r, ("verb", "person", "updated")) for r in con.execute("SELECT * FROM verb_cards")},
         "mosaicDates": {str(r["words"]): r["unveiled_on"] for r in con.execute("SELECT * FROM milestones")},
+        "diary": {str(r["day"]): {"from": r["route_from"], "to": r["route_to"], "cards": r["cards"], "at": r["stamped"]}
+                  for r in con.execute("SELECT * FROM diary")},
         "basicsNew": [r[0] for r in con.execute("SELECT word_id FROM basics_new ORDER BY updated, rowid")],
         **{k: [r[0] for r in con.execute("SELECT ref FROM seen WHERE kind = ? ORDER BY updated, rowid", (kind,))] for k, kind in SETS.items()},
         **{r["key"]: r["value"] for r in con.execute("SELECT key, value FROM settings")},

@@ -5,7 +5,8 @@ import { get, set } from "./store.js";
 // Announcements: a letter from Adrián in an envelope, then a tour with a spotlight on the home screen.
 // Each shows once; the ids she has seen live in store.js "seen". To announce a new feature, add an entry at the end:
 // Every entry opens with the envelope. letter (optional) = paragraphs; without one, opening the envelope goes straight to the tour.
-// steps (optional) = [CSS selector on the home screen, or null for no spotlight, text].
+// steps (optional) = [CSS selector on the home screen (or a list of them: the spotlight takes them all in), or null for
+// no spotlight, text].
 // The first entry is the first-run welcome; finishing it marks every entry seen, since the welcome tour covers the app.
 export const NEWS = [
   {
@@ -94,6 +95,28 @@ export const NEWS = [
       [".gear", "In den Einstellungen kannst du dir eine tägliche Erinnerung einschalten, zu deiner Uhrzeit. Sie kommt nur, wenn du an dem Tag noch nicht geübt hast. 🔔"],
     ],
   },
+  {
+    id: "pasaporte",
+    say: "¡Angela, Post für dich!",
+    greeting: "¡Hola, viajera!",
+    letter: [
+      "dein Zug fährt ab heute nicht mehr einfach so an: Jeden Tag, an dem er ankommt, bekommst du einen Stempel in deinen eigenen Reisepass. Mit einem echten Stempel, der ordentlich knallt. Mach den Ton an. 🔊",
+      "Im Pass siehst du, wie viele Tage du schon in Folge dabei bist, deinen Kalender voller Stempel und wohin der Zug morgen fährt.",
+      "Und weil du die Costa Blanca schon kennst, fährt er jetzt auch dorthin: Alicante, Altea, Calpe, Guadalest… Elf Orte, jeder mit seinem eigenen Stempel. Einer davon ist ganz besonders, du wirst ihn erkennen. 😉",
+    ],
+    sign: "¡Buen viaje!",
+    steps: [
+      [".ticket", "Wie immer: Tipp aufs Ticket und steig ein. Neu ist, was passiert, wenn der Zug ankommt: Dann stempelst du deinen Reisepass. 🚂"],
+      [[".pp-peek", ".ticket"], "Hinter dem Ticket steckt jetzt dein Reisepass. Die Zahl sind deine Tage in Folge. Tipp drauf, dann öffnet er sich. Komm, wir schauen mal rein!"],
+      [".pp-cover", "Das ist dein Reisepass: das Diario de Angela. Oben deine Tage in Folge, dein Rekord und wie viele Stempel du schon hast. Darunter deine Woche: Jeder Haken ist ein Tag, an dem der Zug angekommen ist.", { on: "passport" }],
+      [".pp-pinned", "Dein Kalender: An jedem Tag, an dem du ankommst, landet hier der Stempel der Stadt. Tipp auf einen, dann siehst du, woher du kamst und um wie viel Uhr du angekommen bist.", { on: "passport" }],
+      [".pp-tomorrow", "Und hier steht, wohin der Zug morgen fährt und ob dort ein neuer Stempel auf dich wartet.", { on: "passport" }],
+      [".pp-dest", "Jetzt das Beste: deine Sammlung! Jedes Ziel des Zuges hat seinen eigenen Stempel. Die blassen fehlen dir noch: Du bekommst sie, wenn der Zug dort ankommt.", { on: "passport" }],
+      [[".pp-visited", ".pp-scatter"], "Unter dem Schnitt: die Costa Blanca, elf Orte, an denen du schon warst. Der Zug fährt jetzt auch dorthin, und jede Ankunft dort bringt dir ihren Stempel. Schaffst du alle elf? 😉", { on: "passport" }],
+      [".pp-sheet", "Einen Stempel, den du schon hast, kannst du antippen: Dann siehst du ihn ganz groß, was drauf ist, wann du ihn zum ersten Mal bekommen hast und wie oft.", { on: "passport", tap: ".pp-dest button" }],
+      [null, "Mal sehen, wie viele Stempel du sammelst. Ich bin gespannt auf deine Serie! 💛", { on: "passport", tap: ".sheet-bg" }],
+    ],
+  },
 ];
 
 const readSeen = () => get("seen", []);
@@ -140,25 +163,30 @@ export function Welcome({ news, done }) {
   );
 }
 
-// steps: [what to point at, what Adrián says]; null = no spotlight
-export function Tour({ steps, done }) {
-  const [i, setI] = useState(0);
+// steps: [what to point at, what Adrián says, { on, tap }]; null = no spotlight. on: the screen the step shows (App.jsx
+// renders it, home if none); tap: what the step taps as it starts, to open something. i: the step, kept by App.jsx.
+export function Tour({ steps, i, go, done }) {
   const [box, setBox] = useState(null);
-  const [sel, text] = steps[i];
+  const [sel, text, { tap } = {}] = steps[i];
   const last = i === steps.length - 1;
-  const next = () => (last ? done() : setI(i + 1));
+  const next = () => (last ? done() : go(i + 1));
 
   useLayoutEffect(() => {
-    const el = sel && document.querySelector(sel);
-    el?.scrollIntoView({ block: "center" });
+    if (tap) document.querySelector(tap)?.click();
+    const els = () => [sel].flat().map(s => s && document.querySelector(s)).filter(Boolean);
+    els()[0]?.scrollIntoView({ block: "center" });
     const measure = () => {
-      const r = el?.getBoundingClientRect();
-      setBox(r ? { top: r.top - 8, left: r.left - 8, width: r.width + 16, height: r.height + 16 } : null);
+      const rs = els().map(e => e.getBoundingClientRect());
+      if (!rs.length) return setBox(null);
+      const top = Math.min(...rs.map(r => r.top)), left = Math.min(...rs.map(r => r.left));
+      const bottom = Math.max(...rs.map(r => r.bottom)), right = Math.max(...rs.map(r => r.right));
+      setBox({ top: top - 8, left: left - 8, width: right - left + 16, height: bottom - top + 16 });
     };
     measure();
+    const later = setTimeout(measure, 450); // once a sheet the step opened has slid in
     addEventListener("resize", measure);
-    return () => removeEventListener("resize", measure);
-  }, [sel]);
+    return () => { clearTimeout(later); removeEventListener("resize", measure); };
+  }, [i]);
 
   // the speech bubble goes on the side of the spotlight with more room
   const below = box && box.top + box.height / 2 < innerHeight / 2;

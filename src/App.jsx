@@ -10,9 +10,11 @@ import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies } from "./Mosaic.
 import { Welcome, Tour, NEWS, nextNews, markSeen } from "./Welcome.jsx";
 import { play, soundOn, setSound } from "./sound.js";
 import { startMusic, stopMusic, musicOn, setMusic, rasgueo } from "./music.js";
-import { schedule, pickNext, dueCount, wait, stage, fromLeitner, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, nextNew } from "./srs.js";
+import { schedule, pickNext, dueCount, wait, stage, fromLeitner, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, nextNew, today } from "./srs.js";
 import Basics from "./Basics.jsx";
 import { Ticket, routeFor, trip } from "./Ticket.jsx";
+import { Arrival, Passport, PassportPeek } from "./Passport.jsx";
+import { stampDay } from "./diary.js";
 import { get, set, logAnswer, addWord, waitingWords, auth, call, connect, pending, onPending, flush, restored, cachedData, fetchData, backupText } from "./store.js";
 
 // ---------- helpers ----------
@@ -115,7 +117,8 @@ export default function App() {
   const [words, setWords] = useState(null);
   const [stories, setStories] = useState([]);
   const [progress, setProgress] = useState(load);
-  const [screen, setScreen] = useState("home");
+  // in development, ?screen=arrival (or passport…) opens that screen straight away
+  const [screen, setScreen] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).get("screen") || "home");
   const [unknownBasics, setUnknown] = useState(loadUnknown);
   const [sweep, setSweep] = useState("auto"); // the Kennst-du-die-schon screen: auto (when there are basics to sort), on, off
   const [splashing, setSplashing] = useState(true);
@@ -168,8 +171,21 @@ export default function App() {
 
   const home = () => setScreen("home");
   const replay = () => { setScreen("home"); setNews({ n: NEWS[0], stage: "letter" }); };
-  if (screen === "cards") return <TopicWall words={deck} progress={progress} review={review} done={home} />;
-  if (screen === "ride") return <Flashcards words={deck} all={deck} progress={progress} review={review} done={home} />;
+  const arrive = () => setScreen("arrival");
+  const homeScreen = calm => <Home words={deck} progress={progress} go={setScreen} stories={stories} calm={calm}
+    read={st => { markRead(st); setStory(st); setScreen("story"); window.scrollTo(0, 0); }} />;
+  // the tour, over the screen its step is on
+  if (news?.stage === "tour") {
+    const at = news.at ?? 0, on = news.n.steps[at][2]?.on;
+    return <>
+      {on === "passport" ? <Passport done={home} /> : homeScreen(true)}
+      <Tour key={news.n.id} steps={news.n.steps} i={at} go={i => setNews({ ...news, at: i })} done={() => { scrollTo(0, 0); seen(); }} />
+    </>;
+  }
+  if (screen === "cards") return <TopicWall words={deck} progress={progress} review={review} done={home} arrive={arrive} />;
+  if (screen === "ride") return <Flashcards words={deck} all={deck} progress={progress} review={review} done={home} arrive={arrive} />;
+  if (screen === "arrival") return <Arrival day={today()} done={home} passport={() => setScreen("passport")} />;
+  if (screen === "passport") return <Passport done={home} />;
   if (screen === "practice") return <Practice words={deck} progress={progress} done={home} />;
   if (screen === "post") return <Postcards done={home} />;
   if (screen === "verbs") return <Verbs done={home} />;
@@ -179,11 +195,7 @@ export default function App() {
   if (screen === "settings") return <Settings done={home} replay={replay} />;
   if (screen === "trophies") return <Trophies learned={countLearned(deck, progress).learned} done={home} />;
   if (screen === "list") return <WordList words={deck} progress={progress} done={home} />;
-  return <>
-    <Home words={deck} progress={progress} go={setScreen} stories={stories} calm={news?.stage === "tour"}
-      read={st => { markRead(st); setStory(st); setScreen("story"); window.scrollTo(0, 0); }} />
-    {news?.stage === "tour" && <Tour key={news.n.id} steps={news.n.steps} done={seen} />}
-  </>;
+  return homeScreen(false);
 }
 
 // ---------- home ----------
@@ -349,7 +361,11 @@ function Home({ words, progress, go, stories, calm, read }) {
           </span>
         </button>
         {/* today's goal as a train ticket, never the whole backlog: srs.js holds the rest back for the coming days */}
-        <Ticket route={routeFor()} t={trip(words, progress)} onClick={() => go("ride")} />
+        {/* her passport is tucked behind it, her streak in gold on its corner */}
+        <div className="ticketwrap">
+          <PassportPeek open={() => go("passport")} />
+          <Ticket route={routeFor()} t={trip(words, progress)} onClick={() => go("ride")} />
+        </div>
       </div>
       <nav className="tabs">
         {[
@@ -413,13 +429,19 @@ function RidePanel({ all, cards }) {
   return <Ticket route={routeFor()} t={t} pos={most.current} wide />;
 }
 
-function Flashcards({ words, all, progress, review, done }) {
+function Flashcards({ words, all, progress, review, done, arrive }) {
   const [it, setIt] = useState(() => pickNext(words, progress)); // the card on screen stays put while you look at it
   const [answered, setAnswered] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [back, setBack] = useState(null); // the word on the back: it keeps the old one while the card turns back, so the next answer isn't spoiled
   const [mood, setMood] = useState("idle");
-  useEffect(() => { if (!it && answered) play("done"); }, [it, answered]);
+  useEffect(() => {
+    if (it || !answered) return;
+    // the train just arrived: the day's stamp goes in her passport (Passport.jsx), once a day
+    const t = trip(all ?? words, progress);
+    if (t.arrived && arrive && stampDay(today(), routeFor(), t.done)) return arrive();
+    play("done");
+  }, [it, answered]);
   // the same place in both layouts below, so the train keeps going when the last card is done
   const head = <><Top done={done} /><RidePanel all={all ?? words} cards={progress} /></>;
 
@@ -501,9 +523,9 @@ const Icon = ({ children, size = 24 }) => (
 );
 
 // the Karteikarten tab: all due cards at once, or one tile = one topic; the glaze rises as its words are learned
-function TopicWall({ words, progress, review, done }) {
+function TopicWall({ words, progress, review, done, arrive }) {
   const [topic, setTopic] = useState(null);
-  if (topic) return <Flashcards words={topic === "all" ? words : words.filter(w => w.topic === topic)} all={words} progress={progress} review={review} done={() => setTopic(null)} />;
+  if (topic) return <Flashcards words={topic === "all" ? words : words.filter(w => w.topic === topic)} all={words} progress={progress} review={review} done={() => setTopic(null)} arrive={arrive} />;
   const due = dueCount(words, progress);
   return (
     <div className="screen">
