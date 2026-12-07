@@ -7,7 +7,7 @@ import { fromLeitner } from "./srs.js";
 export const API = "https://spanish-buddy.51-170-52-105.sslip.io/api";
 
 // what each key holds, and so how a change to it becomes outbox entries (one per row on the server)
-const MAPS = ["cards", "misses", "verbs", "verbCards", "mosaicDates"]; // { id: value }: changed entries
+const MAPS = ["cards", "misses", "verbs", "verbCards", "mosaicDates", "diary"]; // { id: value }: changed entries
 const SETS = ["read", "posSeen", "seen", "basicsNew"]; // [ids]: added ids (nothing is ever removed)
 const SCALARS = ["sound", "music", "verbsIntro", "verbsMet", "storySeen", "mosaic"]; // plain strings, as they always were
 const SYNCED = [...MAPS, ...SETS, ...SCALARS];

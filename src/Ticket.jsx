@@ -4,13 +4,25 @@ import { GOAL, doneToday, dueCount, minutes, today } from "./srs.js";
 // The daily goal as a train ride: each day a route through Spain, five towns, the train arrives at the last one when the
 // day's cards are done. It is a paper ticket: compact on the home screen, where tapping it boards the train, and wide
 // above the flashcards, with its stub, where the little train moves on with every card.
+// Half of them end in the Costa Blanca, where the stamps of the places she has been to are waiting.
 export const ROUTES = [
   ["Madrid", "Toledo", "Cuenca", "Teruel", "Valencia"],
+  ["Dénia", "Xàbia", "Teulada", "Benissa", "Calpe"],
+  ["Villena", "Biar", "Castalla", "Onil", "Ibi"],
   ["Sevilla", "Córdoba", "Jaén", "Granada", "Málaga"],
+  ["Alicante", "Sant Joan", "El Campello", "Finestrat", "Benidorm"],
+  ["Murcia", "Orihuela", "Torrevieja", "Guardamar", "Santa Pola"],
   ["Bilbao", "Burgos", "Logroño", "Zaragoza", "Barcelona"],
+  ["Valencia", "Xàtiva", "Albaida", "Cocentaina", "Alcoy"],
+  ["Benidorm", "La Nucía", "Polop", "Callosa", "Guadalest"],
   ["Santiago", "Lugo", "León", "Oviedo", "Gijón"],
+  ["Valencia", "Xàtiva", "Villena", "Elda", "Alicante"],
+  ["Alicante", "Sant Joan", "Mutxamel", "Xixona", "Bussot"],
   ["Girona", "Barcelona", "Tarragona", "Castellón", "Valencia"],
+  ["Elche", "Alicante", "Albufereta", "El Campello", "Villajoyosa"],
+  ["Dénia", "Ondara", "Gata", "Xaló", "Bernia"],
   ["Cádiz", "Jerez", "Sevilla", "Mérida", "Cáceres"],
+  ["Alicante", "El Campello", "Benidorm", "L'Alfàs", "Altea"],
   ["Salamanca", "Ávila", "Segovia", "Madrid", "Zaragoza"],
 ];
 export const routeFor = (day = today()) => ROUTES[day % ROUTES.length];
