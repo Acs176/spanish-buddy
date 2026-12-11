@@ -1,6 +1,6 @@
 // run: node src/srs.test.mjs
 import assert from "node:assert/strict";
-import { schedule, pickNext, dueCount, wait, stage, fromLeitner, today, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, nextNew, minutes } from "./srs.js";
+import { schedule, pickNext, dueCount, wait, stage, fromLeitner, today, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, nextNew, minutes, lageNext } from "./srs.js";
 
 const now = Date.UTC(2026, 9, 17, 12), day = today(now), MIN = 6e4, DAY_MS = 864e5;
 const rev = (ivl, ease = 2.5) => ({ st: "review", ivl, ease, lapses: 0, due: day, seen: 0 });
@@ -167,3 +167,19 @@ assert.equal(nextNew([{ id: "sí", basic: true }, { id: "hoy" }, { id: "ya" }], 
 assert.equal(nextNew([{ id: "ya" }], { ya: rev(3) }), undefined);
 assert.deepEqual([minutes(25), minutes(1), minutes(0)], [4, 1, 1]);
 console.log("goal ok");
+
+// a Lage ends when every card in it is back another day: Nochmal on its last card brings that card back, not a new one
+{
+  const ws = ["a", "b", "c", "d"].map(id => ({ id }));
+  let cs = Object.fromEntries(ws.map((w, i) => [w.id, { ...rev(10), due: day - 4 + i }]));
+  const keys = [];
+  const answer = (r, t = now) => { const it = lageNext(ws, cs, keys, 3, t, day); if (!keys.includes(it.key)) keys.push(it.key); cs = { ...cs, [it.key]: schedule(cs[it.key], r, t, day) }; return it.key; };
+  assert.equal(answer(3), "a");
+  assert.equal(answer(3), "b");
+  assert.equal(answer(1), "c");
+  assert.equal(lageNext(ws, cs, keys, 3, now, day).key, "c");   // back again, though "d" is due
+  assert.equal(answer(3, now + 11 * MIN), "c");
+  assert.equal(lageNext(ws, cs, keys, 3, now + 11 * MIN, day), null);
+  assert.equal(lageNext(ws, cs, [], 3, now + 11 * MIN, day).key, "d");
+}
+console.log("lage ok");

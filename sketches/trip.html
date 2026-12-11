@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Boceto: el viaje en dos etapas</title>
+  <style>
+    body { background: #d9d2c2; margin: 0; padding: 24px; font-family: system-ui, sans-serif; }
+    h1 { font: 700 22px system-ui; margin: 0 0 4px; color: #1b2f5e; }
+    .note { margin: 0 0 20px; color: #555; }
+    .grid { display: flex; flex-wrap: wrap; gap: 28px; }
+    figure { margin: 0; }
+    figcaption { font: 600 13px system-ui; color: #1b2f5e; margin-bottom: 6px; }
+    .phone { width: 412px; height: 915px; overflow: auto; border-radius: 22px; background: var(--bg, #f6f1e7); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+    .phone .screen { min-height: 915px; }
+    body.one { padding: 0; background: var(--bg, #f6f1e7); }
+    body.one h1, body.one .note { display: none; }
+    body.one #root { display: block; }
+  </style>
+</head>
+<body>
+  <h1>El viaje en dos etapas</h1>
+  <p class="note">Los resúmenes del final y las 18 paradas a mitad de ruta, con los componentes reales de la app a 412 × 915.</p>
+  <div id="root" class="grid"></div>
+  <script type="module" src="./trip.jsx"></script>
+</body>
+</html>

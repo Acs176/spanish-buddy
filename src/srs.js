@@ -95,6 +95,20 @@ export const nextNew = (words, cards) => words.filter(w => !cards[w.id]).sort((a
 export const dueCount = (words, cards, now = Date.now(), day = today(now)) => size(queues(words, cards, now, day));
 export const pickNext = (words, cards, now = Date.now(), day = today(now)) => first(queues(words, cards, now, day), cards, now);
 
+// A Lage (a leg of the ride): the cards it has taken in (their keys, in order). It takes the cards as they come until it
+// holds `size` of them, then brings back only its own that are still being learned, until every one is in review, back
+// on another day. So a card answered Nochmal at the end never closes a Lage: it comes back (ahead of its minutes, if
+// nothing else is left) until it passes. null: the Lage is done. (The same as die kladde.'s srs.js.)
+export const LAGE = 10;
+export function lageNext(words, cards, keys, size = LAGE, now = Date.now(), day = today(now)) {
+  if (keys.length < size) {
+    const nx = pickNext(words, cards, now, day);
+    if (nx) return nx;
+  }
+  const open = keys.filter(k => cards[k]?.st === "learn").sort((a, b) => cards[a].due - cards[b].due);
+  return open.length ? items(words, cards).find(i => i.key === open[0]) ?? null : null;
+}
+
 // the text under a rating button: how long until this card comes back
 export function wait(card, now = Date.now(), day = today(now)) {
   if (card.st === "learn") return `${Math.max(1, Math.round((card.due - now) / MIN))} Min`;

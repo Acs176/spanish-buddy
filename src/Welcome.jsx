@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import Mascot from "./Adrian.jsx";
 import { get, set } from "./store.js";
 
@@ -7,6 +7,9 @@ import { get, set } from "./store.js";
 // Every entry opens with the envelope. letter (optional) = paragraphs; without one, opening the envelope goes straight to the tour.
 // steps (optional) = [CSS selector on the home screen (or a list of them: the spotlight takes them all in), or null for
 // no spotlight, text].
+// film (optional) = () => import("./news/Something.jsx"): a full-screen film in which Adrián shows what is new, over a scene
+// of its own (src/news/Guide.jsx is the guide they share). It comes after the letter and before the steps; its module and
+// three.js load only when it plays, and it gets done() to call at its end, or to skip it.
 // The first entry is the first-run welcome; finishing it marks every entry seen, since the welcome tour covers the app.
 export const NEWS = [
   {
@@ -117,6 +120,11 @@ export const NEWS = [
       [null, "Mal sehen, wie viele Stempel du sammelst. Ich bin gespannt auf deine Serie! 💛", { on: "passport", tap: ".sheet-bg" }],
     ],
   },
+  {
+    id: "parada",
+    say: "¡Angela, Post für dich!",
+    film: () => import("./news/Parada.jsx"),
+  },
 ];
 
 const readSeen = () => get("seen", []);
@@ -125,6 +133,17 @@ export const nextNews = () => { const seen = readSeen(); return NEWS.find(n => !
 export function markSeen(n) {
   const ids = n.id === NEWS[0].id ? NEWS.map(x => x.id) : [...new Set([...readSeen(), n.id])];
   set("seen", ids);
+}
+
+// a news film (NEWS[].film), loaded when it plays; Adrián waits on the paper meanwhile. If it doesn't load, it is skipped.
+export function Film({ load, done }) {
+  const [Scene, setScene] = useState(null);
+  useEffect(() => {
+    let on = true;
+    load().then(m => on && setScene(() => m.default), () => on && done());
+    return () => { on = false; };
+  }, []);
+  return Scene ? <Scene done={done} /> : <div className="screen center"><Mascot mood="happy" size={150} /></div>;
 }
 
 export function Welcome({ news, done }) {

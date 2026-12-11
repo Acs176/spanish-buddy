@@ -7,14 +7,15 @@ import VerbCards, { verbCardsDue } from "./VerbCards.jsx";
 import Stories, { storyNew, markRead, StoryCard } from "./Story.jsx";
 import Posesivos from "./Posesivos.jsx";
 import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies } from "./Mosaic.jsx";
-import { Welcome, Tour, NEWS, nextNews, markSeen } from "./Welcome.jsx";
+import { Welcome, Film, Tour, NEWS, nextNews, markSeen } from "./Welcome.jsx";
 import { play, soundOn, setSound } from "./sound.js";
 import { startMusic, stopMusic, musicOn, setMusic, rasgueo } from "./music.js";
-import { schedule, pickNext, dueCount, wait, stage, fromLeitner, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, nextNew, today } from "./srs.js";
+import { schedule, pickNext, dueCount, wait, stage, fromLeitner, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, nextNew, today, LAGE, lageNext } from "./srs.js";
 import Basics from "./Basics.jsx";
 import { Ticket, routeFor, trip } from "./Ticket.jsx";
 import { Arrival, Passport, PassportPeek } from "./Passport.jsx";
-import { stampDay } from "./diary.js";
+import { stampDay, loadDiary } from "./diary.js";
+import { Halt, Report } from "./Trip.jsx";
 import { get, set, logAnswer, addWord, waitingWords, auth, call, connect, pending, onPending, flush, restored, cachedData, fetchData, backupText } from "./store.js";
 
 // ---------- helpers ----------
@@ -153,7 +154,9 @@ export default function App() {
   if (!words.length) return <div className="screen center"><Mascot mood="sad" say="Keine Wörter gefunden… Internet an?" /></div>;
 
   const seen = () => { markSeen(news.n); const n = nextNews(); setNews(n && { n, stage: "letter" }); };
-  if (news?.stage === "letter") return <Welcome key={news.n.id} news={news.n} done={() => news.n.steps ? setNews({ ...news, stage: "tour" }) : seen()} />;
+  const afterFilm = () => news.n.steps ? setNews({ ...news, stage: "tour" }) : seen();
+  if (news?.stage === "letter") return <Welcome key={news.n.id} news={news.n} done={() => news.n.film ? setNews({ ...news, stage: "film" }) : afterFilm()} />;
+  if (news?.stage === "film") return <Film key={news.n.id} load={news.n.film} done={afterFilm} />;
 
   // basic words wait outside the deck until she has said whether she knows them
   const deck = words.filter(w => !w.basic || progress[w.id] || unknownBasics.includes(w.id));
@@ -429,21 +432,36 @@ function RidePanel({ all, cards }) {
   return <Ticket route={routeFor()} t={t} pos={most.current} wide />;
 }
 
+// The ride goes in two legs (Lagen, srs.js lageNext): a leg is over when every card in it is back on another day, so a
+// card answered Nochmal comes back until she knows it. The first leg ends at the halfway stop (Trip.jsx Halt), LAGE cards
+// into the day; the second runs to the end of the line, the goal, where the stamp is. Then the punched ticket (Report).
 function Flashcards({ words, all, progress, review, done, arrive }) {
   const [it, setIt] = useState(() => pickNext(words, progress)); // the card on screen stays put while you look at it
   const [answered, setAnswered] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [back, setBack] = useState(null); // the word on the back: it keeps the old one while the card turns back, so the next answer isn't spoiled
   const [mood, setMood] = useState("idle");
-  useEffect(() => {
-    if (it || !answered) return;
-    // the train just arrived: the day's stamp goes in her passport (Passport.jsx), once a day
+  const [start] = useState(() => ({ at: Date.now(), first: Math.max(0, LAGE - doneToday(progress)) })); // first: the halfway stop, in cards
+  const [leg, setLeg] = useState(() => start.first ? 1 : 2); // already past the halfway stop today: one leg to the end
+  const [lage, setLage] = useState([]); // the keys of the cards in this leg
+  const [log, setLog] = useState([]);   // every answer: { w, key, r, before, after }
+  const [phase, setPhase] = useState("ride"); // ride, halt, report
+  const route = routeFor();
+  // after the ticket: the day's stamp goes in her passport (Passport.jsx), once a day, if the train arrived
+  const finish = () => {
     const t = trip(all ?? words, progress);
-    if (t.arrived && arrive && stampDay(today(), routeFor(), t.done)) return arrive();
-    play("done");
-  }, [it, answered]);
+    if (t.arrived && arrive && stampDay(today(), route, t.done)) return arrive();
+    done();
+  };
   // the same place in both layouts below, so the train keeps going when the last card is done
   const head = <><Top done={done} /><RidePanel all={all ?? words} cards={progress} /></>;
+
+  if (phase === "halt") return <Halt route={route} log={log} left={trip(all ?? words, progress).left}
+    go={() => { setIt(pickNext(words, progress)); setPhase("ride"); }} leave={() => setPhase("report")} />;
+  if (phase === "report") {
+    const arrived = trip(all ?? words, progress).arrived; // not arrived: she got off at the halfway stop
+    return <Report log={log} start={start.at} route={route} arrived={arrived} stamp={arrived && !loadDiary()[today()]} next={finish} />;
+  }
 
   if (!it) return (
     <div className="screen center">
@@ -462,8 +480,16 @@ function Flashcards({ words, all, progress, review, done, arrive }) {
     setMood(["", "sad", "idle", "happy", "happy"][rating]);
     setFlipped(false);
     setAnswered(n => n + 1);
-    setIt(pickNext(words, { ...progress, [it.key]: next }, now));
     setTimeout(() => setMood("idle"), 700);
+    setLog(l => [...l, { w, key: it.key, r: rating, before: card, after: next }]);
+    const cards = { ...progress, [it.key]: next };
+    const keys = lage.includes(it.key) ? lage : [...lage, it.key];
+    const nx = lageNext(words, cards, keys, leg === 1 ? start.first : Infinity, now);
+    if (nx) { setLage(keys); setIt(nx); return; }
+    // the leg is over: every card in it is back another day
+    setLage([]);
+    if (leg === 1 && pickNext(words, cards, now)) { setLeg(2); setPhase("halt"); return; }
+    setIt(null); setPhase("report");
   };
 
   return (
