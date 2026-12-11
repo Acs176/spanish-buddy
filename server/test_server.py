@@ -152,6 +152,10 @@ assert [i["status"] for i in call("GET", "/api/inbox")[1]["items"]] == ["done", 
 # story: once a day
 assert server.write_story("2026-11-25") == "En la roca" and server.write_story("2026-11-25") is None
 assert call("GET", "/api/data", token=None)[1]["stories"][-1]["title"] == "En la roca"
+# two waiting unopened (she last opened one from the 1st): no more until she opens one
+assert server.write_story("2026-11-26") and server.write_story("2026-11-27") is None
+assert call("POST", "/api/sync", {"ops": [{"k": "storySeen", "v": "2026-11-26", "at": 50}]})[1]["applied"] == 1
+assert server.write_story("2026-11-27")
 
 # push subscriptions from the app
 assert call("POST", "/api/subscriptions", {"endpoint": "https://push.example/2", "keys": {"p256dh": "k", "auth": "a"}})[0] == 200

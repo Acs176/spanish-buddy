@@ -281,12 +281,26 @@ def add_message(text, day, msg_id=None):
 
 
 # ---------- stories ----------
+UNREAD_PAUSE = 2  # stories waiting unopened: then no new one until she opens one
+
+
+def stories_paused(con):
+    """True while UNREAD_PAUSE stories newer than the newest one she has opened (storySeen) wait: she isn't reading
+    them, so writing more is waste. Opening one starts them again."""
+    seen = con.execute("SELECT value FROM settings WHERE key = 'storySeen'").fetchone()
+    return con.execute("SELECT count(*) FROM stories WHERE day > ?", ((seen[0] if seen else "").strip(),)).fetchone()[0] >= UNREAD_PAUSE
+
+
 def write_story(today=None):
-    """Today's story, if there isn't one yet and there are words to build it from. Returns its title or None."""
+    """Today's story, if there isn't one yet, she is reading them (stories_paused) and there are words to build it
+    from. Returns its title or None."""
     today = today or date.today().isoformat()
     with busy():
         with db() as con:
             if con.execute("SELECT 1 FROM stories WHERE day = ?", (today,)).fetchone():
+                return None
+            if stories_paused(con):
+                print(f"story: paused, {UNREAD_PAUSE} or more waiting unopened", file=sys.stderr)
                 return None
             known = [r[0] for r in con.execute("SELECT es FROM words ORDER BY rowid")]
             recent = con.execute("SELECT title, new FROM stories ORDER BY day DESC, id DESC LIMIT 7").fetchall()
