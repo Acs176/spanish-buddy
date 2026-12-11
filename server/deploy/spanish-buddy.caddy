@@ -1,9 +1,17 @@
 # imported by /etc/caddy/Caddyfile (Nibelung's): import /etc/caddy/sites/*.caddy
-# The app stays on GitHub Pages; only the API is here, on its own host so it never touches Nibelung's routes.
+# The app stays on GitHub Pages; only the API (and the voice's mp3s) is here, on its own host so it never touches Nibelung's routes.
 spanish-buddy.51-170-52-105.sslip.io {
 	encode gzip
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8788
+	}
+	# the recordings of what Adrián hasn't recorded (server.py voice_all): names change with the text and the voice, so
+	# they can be cached for good. Played from Pages, with crossOrigin so the app's offline cache can keep them.
+	handle /audio/* {
+		root * /srv/spanish-buddy
+		header Cache-Control "public, max-age=31536000, immutable"
+		header Access-Control-Allow-Origin "*"
+		file_server
 	}
 	respond 404
 }

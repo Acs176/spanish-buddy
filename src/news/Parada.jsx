@@ -4,7 +4,8 @@
 // start: the step to begin at (sketches/novedades.html?paso=5, to work on one step).
 import { useEffect, useRef, useState } from "react";
 import { speak } from "../App.jsx";
-import { Report, SIGHTS } from "../Trip.jsx";
+import { Report } from "../Trip.jsx";
+import { SIGHTS } from "../sights.js";
 import { routeFor, stampDay } from "../Ticket.jsx";
 import { barMusic, play } from "../sound.js";
 import { today } from "../srs.js";

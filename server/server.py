@@ -10,10 +10,13 @@ lives only on her phone.
 
 Env: SB_TOKEN (Angela's app: her progress and her words), SB_ADMIN_TOKEN (Adrián: his words, the Mac's send.py),
      SB_DB (default ./spanish-buddy.db), SB_PORT (8788), CLAUDE / NODE (default: found on PATH),
-     VAPID_PRIVATE (web push; unset = no notifications), SB_ORIGINS (CORS, comma separated).
+     VAPID_PRIVATE (web push; unset = no notifications), SB_ORIGINS (CORS, comma separated),
+     TTS_PYTHON (a Python with edge-tts; unset = only Adrián's own recordings), AUDIO_DIR (where the mp3s go), AUDIO_URL
+     (where Caddy serves them), WORD_VOICE (Edge), AZURE_SPEECH_KEY, AZURE_SPEECH_REGION and SENTENCE_VOICE (Azure,
+     for sentences; without the key they use WORD_VOICE too). See voice_all.
 TZ should be Europe/Madrid: "today" for stories and words is her day, not UTC's.
 """
-import fcntl, hmac, json, os, random, re, shutil, sqlite3, subprocess, sys, threading, time, unicodedata
+import fcntl, hashlib, hmac, json, os, random, re, shutil, sqlite3, subprocess, sys, threading, time, unicodedata
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -27,6 +30,15 @@ NODE = os.environ.get("NODE") or shutil.which("node") or "node"
 VAPID_PRIVATE = os.environ.get("VAPID_PRIVATE", "")
 VAPID_PUBLIC = "BJvxbb3jG83tIPDC6MRVbuTyoieXgScH6VezXfCxOD_3hDDc6cxM9hQ4CQdwwv-bNX9jHuqmENYP5l0_doDR9-Q"  # same as KEY in App.jsx
 ORIGINS = set(os.environ.get("SB_ORIGINS", "https://acs176.github.io,http://localhost:5173").split(","))
+# the voice for every text without a recording of Adrián's: tts.py (die kladde's), words by Edge, sentences by Azure
+TTS_PYTHON = os.environ.get("TTS_PYTHON", "")
+AUDIO_DIR = os.environ.get("AUDIO_DIR", os.path.join(HERE, "audio"))
+AUDIO_URL = os.environ.get("AUDIO_URL", "https://spanish-buddy.51-170-52-105.sslip.io/audio/")
+VOICES = {"word": "edge:" + os.environ.get("WORD_VOICE", "es-ES-AlvaroNeural")}
+VOICES["sentence"] = ("azure:" + os.environ.get("SENTENCE_VOICE", "es-ES-Tristan:DragonHDLatestNeural")
+                      if os.environ.get("AZURE_SPEECH_KEY") else VOICES["word"])
+TEXTS = os.path.join(HERE, "texts.json")  # the app's own texts (verbs, posesivos...): texts.mjs, written by deploy.sh
+VOICING = threading.Lock()
 TRIES = 3  # a message Claude fails on this many times is left as "failed" (see GET /api/inbox)
 
 PROMPT = """You help a native GERMAN speaker learn SPANISH FROM SPAIN (Castilian: vosotros, Spain vocabulary).
@@ -276,7 +288,7 @@ def add_message(text, day, msg_id=None):
         if not cur.rowcount:
             return 200, {"duplicate": True}
         iid = cur.lastrowid
-    threading.Thread(target=process_inbox, daemon=True).start()
+    threading.Thread(target=learn, daemon=True).start()
     return 202, {"id": iid}
 
 
@@ -497,8 +509,72 @@ def content(con):
         words.append(w)
     stories = [{"day": r["day"], "title": r["title"], "de": r["de"], **{k: json.loads(r[k]) for k in ("sentences", "new", "questions")}}
                for r in con.execute("SELECT * FROM stories ORDER BY day, id")]
+    own = own_audio(con)
+    voiced = {t: AUDIO_URL + audio_name(t, v) for t, v in spoken(con, own).items() if os.path.exists(os.path.join(AUDIO_DIR, audio_name(t, v)))}
+    return {"words": words, "stories": stories, "audio": voiced | own}
+
+
+# ---------- voice: Adrián's own recordings (mp3s on Pages, the map in meta) and Azure/Edge for everything else ----------
+def own_audio(con):
     audio = con.execute("SELECT value FROM meta WHERE key = 'audio'").fetchone()
-    return {"words": words, "stories": stories, "audio": json.loads(audio[0]) if audio else {}}
+    return json.loads(audio[0]) if audio else {}
+
+
+def audio_name(text, voice):
+    """the voice is in the name, so changing a voice records its texts again"""
+    return hashlib.sha1(f"{voice}|{text}".encode()).hexdigest()[:16] + ".mp3"
+
+
+def spoken(con, own):
+    """the texts the app reads aloud that Adrián hasn't recorded, text -> its voice: the words and their sentences, and
+    the app's own texts (TEXTS: the verbs and the halfway stops). Not the stories, the postcards or ¿De quién es?"""
+    texts = []
+    for r in con.execute("SELECT es, examples, cloze FROM words ORDER BY rowid"):
+        cloze = json.loads(r["cloze"])
+        texts += [(r["es"], "word"), *((e.get("es"), "sentence") for e in json.loads(r["examples"]))]
+        if cloze.get("es") and cloze.get("answer"):
+            texts.append((cloze["es"].replace("___", cloze["answer"]), "sentence"))
+    if os.path.exists(TEXTS):
+        app = json.load(open(TEXTS, encoding="utf-8"))
+        texts += [(t, "word") for t in app["words"]] + [(t, "sentence") for t in app["sentences"]]
+    out = {}
+    for t, kind in texts:
+        if t and t not in own:
+            out.setdefault(t, VOICES[kind])  # a text that is both keeps the first
+    return out
+
+
+def voice_all():
+    """record whatever has no mp3 yet. A text that fails stays silent in the app and is tried again next time."""
+    if not TTS_PYTHON:
+        return
+    with VOICING:
+        with db() as con:
+            todo = [[t, audio_name(t, v), v] for t, v in spoken(con, own_audio(con)).items()
+                    if not os.path.exists(os.path.join(AUDIO_DIR, audio_name(t, v)))]
+        if not todo:
+            return
+        os.makedirs(AUDIO_DIR, exist_ok=True)
+        try:
+            r = subprocess.run([TTS_PYTHON, os.path.join(HERE, "tts.py"), AUDIO_DIR], input=json.dumps(todo),
+                               capture_output=True, text=True, timeout=6 * 3600)  # the first run: a couple of thousand
+            print(f"voice: {len(r.stdout.split())} of {len(todo)} recorded")
+            if r.returncode:
+                print(f"voice: {r.stderr.strip()[-300:]}", file=sys.stderr)
+        except Exception as e:
+            print(f"voice: {e}", file=sys.stderr)
+
+
+def learn():
+    """new words into cards, then their voice (only the server records: the tick has nowhere to write mp3s)"""
+    process_inbox()
+    voice_all()
+
+
+def voice_hourly():  # also what the tick's words brought, and any recording that failed
+    while True:
+        voice_all()
+        time.sleep(3600)
 
 
 # ---------- HTTP ----------
@@ -576,7 +652,7 @@ class Handler(BaseHTTPRequestHandler):
                 if rejected:
                     print(f"sync: rejected {rejected[:5]}", file=sys.stderr)
                 if words:
-                    threading.Thread(target=process_inbox, daemon=True).start()
+                    threading.Thread(target=learn, daemon=True).start()
                 return self.send(200, {"applied": len(ops) - len(rejected), "rejected": rejected})
             if method == "GET" and path == "/api/inbox":  # the words typed in the app, and how far Claude got; Adrián also sees WhatsApp's
                 with db() as con:
@@ -670,4 +746,5 @@ if __name__ == "__main__":
         if not TOKEN or not ADMIN:
             sys.exit("SB_TOKEN and SB_ADMIN_TOKEN must be set")
         threading.Thread(target=process_inbox, daemon=True).start()  # anything left waiting when it last stopped
+        threading.Thread(target=voice_hourly, daemon=True).start()
         ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

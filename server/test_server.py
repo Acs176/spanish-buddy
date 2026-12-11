@@ -195,4 +195,33 @@ notify([{"es": "el mes", "de": "der Monat"}])
 assert pushed[-1] == {"title": "Morgen lernst du…", "body": "el mes · der Monat", "tag": "word"}, pushed
 notify([])
 assert len(pushed) == sent + 1
+
+# voice: a fake tts.py writes the files; Adrián's own recording wins, the stories get none, a failure is tried again
+fake_tts = os.path.join(tmp, "tts")
+with open(fake_tts, "w") as f:
+    f.write("""#!/usr/bin/env python3
+import json, os, sys
+jobs = json.load(sys.stdin)
+open(sys.argv[2] + ".log", "a").write(json.dumps(jobs) + "\\n")
+for text, name, voice in jobs:
+    if text != "Es mi móvil." or os.path.exists(sys.argv[2] + ".fixed"):
+        open(os.path.join(sys.argv[2], name), "wb").write(b"mp3")
+""")
+os.chmod(fake_tts, 0o755)
+rec = os.path.join(tmp, "rec")
+json.dump({"words": ["el móvil", "hoy"], "sentences": ["Es mi móvil."]}, open(os.path.join(tmp, "texts.json"), "w"))
+server.TEXTS, server.AUDIO_DIR, server.TTS_PYTHON = os.path.join(tmp, "texts.json"), rec, fake_tts
+server.voice_all()
+a = call("GET", "/api/data", token=None)[1]["audio"]
+url = lambda t, kind: server.AUDIO_URL + server.audio_name(t, server.VOICES[kind])
+assert a["hoy"] == "audio/1.mp3" and a["el móvil"] == url("el móvil", "word") and a["Hoy sí."] == url("Hoy sí.", "sentence"), a
+assert a["Hoy no."] == url("Hoy no.", "sentence") and "Es mi móvil." not in a  # the cloze, whole; the failed one is silent
+assert not {"Hola.", "roca"} & set(a), "no stories"
+log = lambda: [json.loads(x) for x in open(rec + ".log")]
+assert "hoy" not in [t for t, _, _ in log()[0]]
+open(rec + ".fixed", "w").close()
+server.voice_all()  # only the one that failed
+assert [t for t, _, _ in log()[1]] == ["Es mi móvil."] and "Es mi móvil." in call("GET", "/api/data", token=None)[1]["audio"]
+server.voice_all()
+assert len(log()) == 2, "nothing left to record"
 print("ok")

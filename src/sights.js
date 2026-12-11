@@ -1,0 +1,21 @@
+// the halfway stops (the third town of each route in Ticket.jsx): what to see, and a word to take from the platform
+export const SIGHTS = {
+  Cuenca: ["Die Casas Colgadas hängen über der Schlucht des Huécar, als wollten sie gleich hinunterspringen. Über die rote Eisenbrücke San Pablo geht man zu Fuß hinüber.", "colgado", "hängend"],
+  Teulada: ["Ein Dorf aus goldgelbem Tosca-Stein auf dem Hügel; unten am Meer gehört Moraira dazu. Zwischen den Weinbergen wächst die Moscatel-Traube.", "la uva", "die Traube"],
+  Castalla: ["Über den Dächern thront die Burg auf ihrem Hügel. Hier isst man „gazpacho“: keine kalte Suppe, sondern ein heißer Eintopf mit Fladenbrot.", "el castillo", "die Burg"],
+  Jaén: ["Ringsum ein Meer aus Olivenbäumen: Keine Provinz der Welt macht mehr Olivenöl. Über der Stadt wacht die Burg Santa Catalina.", "el aceite de oliva", "das Olivenöl"],
+  "El Campello": ["Ein Fischerort mit seinem Wachturm am Hafen. Gleich daneben liegen die Ruinen der Illeta dels Banyets, Tausende Jahre alt.", "el puerto", "der Hafen"],
+  Torrevieja: ["Hier ist ein See rosa: Winzige Algen färben die Laguna Salada pink. Seit Jahrhunderten gewinnt man aus ihr Salz.", "la sal", "das Salz"],
+  Logroño: ["Die Hauptstadt der Rioja. In der Calle Laurel reiht sich eine Tapas-Bar an die nächste, dazu ein Glas Rioja.", "el vino tinto", "der Rotwein"],
+  Albaida: ["Ein ruhiges Städtchen im Tal, mit einem Museum voller Puppen aus aller Welt: dem Museu Internacional de Titelles.", "la marioneta", "die Marionette"],
+  Polop: ["Die Fuente de los Chorros: 221 Wasserspeier in einer langen Reihe, aus jedem fließt kaltes Bergwasser.", "la fuente", "der Brunnen"],
+  León: ["Die Kathedrale ist fast mehr Glas als Stein: rund 1800 Quadratmeter bunte Fenster. Und zu jedem Getränk kommt oft eine Tapa gratis.", "la vidriera", "das bunte Kirchenfenster"],
+  Villena: ["Im Museum liegt der Schatz von Villena, Goldschalen und Armreifen aus der Bronzezeit. Darüber steht die Burg de la Atalaya.", "el tesoro", "der Schatz"],
+  Mutxamel: ["Mitten in der Huerta von Alicante, zwischen Gemüsegärten, Mandelbäumen und alten Landgütern.", "la huerta", "der Gemüsegarten"],
+  Tarragona: ["Das römische Amphitheater liegt direkt am Meer. Bei Festen bauen die Leute hier „castells“: Türme aus Menschen, ganz oben ein Kind.", "la torre", "der Turm"],
+  Albufereta: ["Ein Strand am Rand von Alicante. Auf dem Hügel daneben lag einmal die Römerstadt Lucentum.", "la playa", "der Strand"],
+  Gata: ["Gata de Gorgos ist das Dorf der Gitarren: Seit über hundert Jahren werden sie hier von Hand gebaut. Dazu Körbe und Taschen aus Palmblättern.", "la guitarra", "die Gitarre"],
+  Sevilla: ["Die Giralda war einmal ein Minarett und ist heute der Glockenturm der Kathedrale. Im Frühling duftet die ganze Stadt nach Orangenblüten.", "el azahar", "die Orangenblüte"],
+  Benidorm: ["Hochhäuser wie in New York, aber mit Strand davor. Vom Balcón del Mediterráneo sieht man beide Buchten.", "el rascacielos", "der Wolkenkratzer"],
+  Segovia: ["Das römische Aquädukt: rund 2000 Jahre alt und ohne einen Tropfen Mörtel gebaut. Danach gibt es „cochinillo“, Spanferkel.", "el acueducto", "das Aquädukt"],
+};

@@ -17,10 +17,17 @@ SSH="ssh -i $HOME/.ssh/id_oracle"
 NODE=v22.22.0
 cd "$(dirname "$0")/.."
 $SSH $HOST 'id spanishbuddy >/dev/null 2>&1 || { echo "no user spanishbuddy: run harden.sh on the VM first"; exit 1; }
-  sudo mkdir -p /srv/spanish-buddy/data /srv/spanish-buddy/backup-repo /etc/caddy/sites && sudo chown ubuntu:ubuntu /srv/spanish-buddy
-  sudo chown -R spanishbuddy:spanishbuddy /srv/spanish-buddy/data /srv/spanish-buddy/backup-repo
+  sudo mkdir -p /srv/spanish-buddy/data /srv/spanish-buddy/backup-repo /srv/spanish-buddy/audio /etc/caddy/sites && sudo chown ubuntu:ubuntu /srv/spanish-buddy
+  sudo chown -R spanishbuddy:spanishbuddy /srv/spanish-buddy/data /srv/spanish-buddy/backup-repo /srv/spanish-buddy/audio
   [ -f /etc/spanish-buddy.env ] || { printf "SB_TOKEN=%s\nSB_ADMIN_TOKEN=%s\n" "$(openssl rand -hex 12)" "$(openssl rand -hex 16)" | sudo tee /etc/spanish-buddy.env >/dev/null; sudo chmod 600 /etc/spanish-buddy.env; }'
-rsync -az -e "$SSH" server/server.py server/deploy/backup.sh package.json package-lock.json $HOST:/srv/spanish-buddy/
+# the app's own texts, for the voice (server.py voice_all): written here from src, since the server has no copy of the app
+node server/texts.mjs > /tmp/spanish-buddy-texts.json
+rsync -az -e "$SSH" server/server.py server/tts.py server/deploy/backup.sh package.json package-lock.json $HOST:/srv/spanish-buddy/
+rsync -az -e "$SSH" /tmp/spanish-buddy-texts.json $HOST:/srv/spanish-buddy/texts.json && rm /tmp/spanish-buddy-texts.json
+# the Python that records the voice (tts.py): its own venv with edge-tts. Azure needs only the key, the same as Nibelung's:
+# copied from /etc/nibelung.env into /etc/spanish-buddy.env without showing it
+$SSH $HOST '[ -x /srv/spanish-buddy/tts/bin/python ] || python3 -m venv /srv/spanish-buddy/tts; /srv/spanish-buddy/tts/bin/pip install -q --upgrade edge-tts
+  sudo grep -q "^AZURE_SPEECH_KEY=" /etc/spanish-buddy.env || sudo grep "^AZURE_SPEECH_KEY=" /etc/nibelung.env | sudo tee -a /etc/spanish-buddy.env >/dev/null'
 rsync -az -e "$SSH" server/deploy/ $HOST:/tmp/spanish-buddy-deploy/
 # Node (for web-push, the notifications): the official build, checked against nodejs.org's checksums
 $SSH $HOST "command -v node >/dev/null && node -v | grep -q '^v22' || { cd /tmp && f=node-$NODE-linux-arm64.tar.xz \

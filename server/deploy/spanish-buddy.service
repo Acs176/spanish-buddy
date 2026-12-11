@@ -2,15 +2,19 @@
 Description=Spanish Buddy API
 After=network.target
 
-# Runs as its own user (spanishbuddy, no sudo), and with the VM's lockdown drop-in (sandbox.conf) writes only its data
-# and its home, where claude keeps its login.
+# Runs as its own user (spanishbuddy, no sudo), and with the VM's lockdown drop-in (sandbox.conf) writes only its data,
+# its recordings and its home, where claude keeps its login.
 [Service]
 User=spanishbuddy
 UMask=0022
-ReadWritePaths=/srv/spanish-buddy/data /var/lib/spanishbuddy
+ReadWritePaths=/srv/spanish-buddy/data /srv/spanish-buddy/audio /var/lib/spanishbuddy
 EnvironmentFile=/etc/spanish-buddy.env
 Environment=SB_DB=/srv/spanish-buddy/data/spanish-buddy.db
 Environment=TZ=Europe/Madrid
+# the voice for what Adrián hasn't recorded: words by Edge (no key), sentences by Azure (AZURE_SPEECH_KEY in the env file)
+Environment=TTS_PYTHON=/srv/spanish-buddy/tts/bin/python
+Environment=AUDIO_DIR=/srv/spanish-buddy/audio
+Environment=AZURE_SPEECH_REGION=swedencentral
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 ExecStart=/usr/bin/python3 /srv/spanish-buddy/server.py
 Restart=always

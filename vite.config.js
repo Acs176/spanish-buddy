@@ -26,9 +26,11 @@ export default defineConfig(({ command }) => ({
         globPatterns: ["**/*.{js,css,html,woff2,png,svg}"],
         importScripts: ["push-sw.js"], // notifications
         // words and stories come from the API and are kept in localStorage for offline (store.js)
-        // mp3 names change whenever the audio does, so a cached one is never stale
+        // mp3 names change whenever the audio does, so a cached one is never stale. Adrián's are here on Pages, Azure's on
+        // the server (another origin: workbox only matches those with a pattern anchored at the start of the URL)
         runtimeCaching: [
           { urlPattern: /\/audio\/.*\.mp3$/, handler: "CacheFirst", options: { cacheName: "audio" } },
+          { urlPattern: /^https:\/\/spanish-buddy\.[^/]+\/audio\/.*\.mp3$/, handler: "CacheFirst", options: { cacheName: "audio" } },
         ],
       },
     }),

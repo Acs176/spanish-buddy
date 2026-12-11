@@ -69,31 +69,22 @@ function subscribe() {
     });
 }
 
-// text -> mp3 in Adrián's voice (files on Pages, the map from /api/data); anything missing uses the browser voice
+// text -> mp3: Adrián's own voice (on Pages, "audio/…"), or else Azure's (on the server, a full URL); both come in
+// the map from /api/data. A text without one stays silent: no browser voice.
 let audio = {}, playing;
+export const hasVoice = text => !!audio[text];
 
 export function speak(text) {
   playing?.pause();
-  window.speechSynthesis?.cancel();
-  if (audio[text]) {
-    playing = new Audio(import.meta.env.BASE_URL + audio[text]);
-    playing.play().catch(() => browserSpeak(text));
-    return playing;
-  }
-  browserSpeak(text);
+  const src = audio[text];
+  if (!src) return;
+  playing = new Audio(/^https?:/.test(src) ? src : import.meta.env.BASE_URL + src);
+  playing.crossOrigin = "anonymous"; // the server's are on another host: a cors request, so the offline cache can keep them
+  playing.play().catch(() => {});
+  return playing;
 }
 
-function browserSpeak(text) {
-  if (!("speechSynthesis" in window)) return;
-  const u = new SpeechSynthesisUtterance(text.replace(/[¿?¡!]/g, ""));
-  u.lang = "es-ES";
-  u.voice = speechSynthesis.getVoices().find(v => v.lang === "es-ES") || null;
-  u.rate = 0.9;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
-}
-
-export const Speak = ({ text }) => (
+export const Speak = ({ text }) => hasVoice(text) && (
   <button className="speak" onClick={e => { e.stopPropagation(); speak(text); }} aria-label="Anhören">
     <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3.5v6h3L11 19Z" fill="currentColor" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>
   </button>
@@ -315,7 +306,7 @@ function Home({ words, progress, go, stories, calm, read }) {
     const a = speak("Adrián");
     setTalking(true);
     if (a) a.onended = a.onpause = () => playing === a && setTalking(false); // a re-poke pauses the old clip, keep talking
-    else setTimeout(() => setTalking(false), 800); // browser voice: no end event worth trusting
+    else setTimeout(() => setTalking(false), 800);
   };
   return (
     <div className="screen home">
@@ -588,7 +579,7 @@ const sectionsOf = words => Object.keys(SECTIONS).filter(t => t === "all" || wor
 function makeQuestions(words, weight) {
   return shuffle(pickHard(words, weight, 10)).map((w, i) => {
     const others = words.filter(o => o !== w);
-    const kind = ["cloze", "meaning", "listen", "write"][i % 4];
+    const kind = ["cloze", "meaning", hasVoice(w.es) ? "listen" : "meaning", "write"][i % 4]; // a word just in may have no voice yet
     if (kind === "cloze") return {
       kind, w, prompt: "Ergänze den Satz", sentence: w.cloze.es, hint: w.cloze.de,
       answer: w.cloze.answer, options: shuffle([w.cloze.answer, ...w.cloze.distractors ?? w.distractors]),
