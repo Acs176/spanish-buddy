@@ -88,6 +88,19 @@ assert.deepEqual([m.a.st, m.a.ivl, m.b.st], ["review", 4, "learn"]);
 
 console.log("srs ok");
 
+// once production is settled (21 days or more), the recognition card rests, even when due; it comes back if production lapses
+{
+  const w = [{ id: "r" }];
+  const settled = { r: { ...rev(30), due: day - 3 }, "r:p": { ...rev(21), due: day - 1 } };
+  assert.equal(pickNext(w, settled, now, day).key, "r:p");
+  assert.equal(dueCount(w, settled, now, day), 1);
+  const young = { r: { ...rev(30), due: day - 3 }, "r:p": { ...rev(20), due: day + 5 } };
+  assert.equal(pickNext(w, young, now, day).key, "r"); // production not settled yet: recognition still comes
+  const lapsed = { r: { ...rev(30), due: day - 3 }, "r:p": { ...rev(30), st: "learn", step: 0, due: now + 6e5, last: day - 1 } };
+  assert.equal(pickNext(w, lapsed, now, day).key, "r");
+}
+console.log("retire ok");
+
 // Üben: difficulty adds misses, lapses and lost ease; misses fall back to 0 after enough right answers
 assert.equal(difficulty("x", {}), 1);
 assert.equal(difficulty("x", { x: rev(5, 2.0), "x:p": { ...rev(5), lapses: 2 } }, { x: 3 }), 1 + 3 + 1 + 2);

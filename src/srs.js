@@ -5,7 +5,8 @@
 //   seen = day the card was first answered, last = day it was last answered
 // A word has two cards, like Anki's "Basic (and reversed)": recognition (Spanish -> German, key = word id) and
 // production (German -> Spanish, key = word id + ":p"). The production card only appears once the recognition card
-// has settled, and the two never show on the same day. A card that does not exist yet is "new".
+// has settled, and the two never show on the same day. Once the production card is settled too (RETIRE_IVL), the
+// recognition card rests and only production comes. A card that does not exist yet is "new".
 // Ratings: 1 Again, 2 Hard, 3 Good, 4 Easy.
 // The daily goal: reviews and new cards together stop at GOAL cards answered today, oldest overdue first, so a backlog
 // after a break comes back over a few days instead of as one wall. Cards in their learning steps are never held back.
@@ -15,6 +16,10 @@ const LEARN = [1, 10], RELEARN = [10]; // minutes
 const NEW_PER_DAY = 20, PROD_PER_DAY = 10, LEARN_AHEAD = 20; // LEARN_AHEAD: minutes
 export const GOAL = 15;
 const UNLOCK_IVL = 4; // days: the production card appears when the recognition card reaches this interval
+// days: the recognition card rests while the production card is at this interval or more. Recalling the word is the
+// hard way round and brings recognition along (Nakata; Schneider, Healy & Bourne 2002), and reading keeps it up; the
+// recognition card keeps its place and comes back if the production card lapses.
+const RETIRE_IVL = 21;
 const PROD = ":p";
 
 // Anki's day starts at 4am local time
@@ -41,11 +46,12 @@ function next(card, rating, now, day) {
 export const schedule = (card, rating, now = Date.now(), day = today(now)) => ({ ...next(card, rating, now, day), last: day });
 
 // every card that exists or could be introduced: { key, w, dir } for each word's recognition card, plus its
-// production card once that is unlocked (and for good once it has been started)
+// production card once that is unlocked (and for good once it has been started); once production is settled, only it
 function items(words, cards) {
   return words.flatMap(w => {
     const rec = cards[w.id], k = w.id + PROD;
     const prod = cards[k] || (rec && rec.st === "review" && rec.ivl >= UNLOCK_IVL);
+    if (cards[k]?.st === "review" && cards[k].ivl >= RETIRE_IVL) return [{ key: k, w, dir: "prod" }];
     return prod ? [{ key: w.id, w, dir: "rec" }, { key: k, w, dir: "prod" }] : [{ key: w.id, w, dir: "rec" }];
   });
 }
