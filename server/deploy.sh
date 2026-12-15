@@ -22,8 +22,10 @@ $SSH $HOST 'id spanishbuddy >/dev/null 2>&1 || { echo "no user spanishbuddy: run
   [ -f /etc/spanish-buddy.env ] || { printf "SB_TOKEN=%s\nSB_ADMIN_TOKEN=%s\n" "$(openssl rand -hex 12)" "$(openssl rand -hex 16)" | sudo tee /etc/spanish-buddy.env >/dev/null; sudo chmod 600 /etc/spanish-buddy.env; }'
 # the app's own texts, for the voice (server.py voice_all): written here from src, since the server has no copy of the app
 node server/texts.mjs > /tmp/spanish-buddy-texts.json
-rsync -az -e "$SSH" server/server.py server/tts.py server/deploy/backup.sh package.json package-lock.json $HOST:/srv/spanish-buddy/
+rsync -az -e "$SSH" server/server.py server/planetafacil.py server/spanishinlevels.py server/tts.py server/deploy/backup.sh package.json package-lock.json $HOST:/srv/spanish-buddy/
 rsync -az -e "$SSH" /tmp/spanish-buddy-texts.json $HOST:/srv/spanish-buddy/texts.json && rm /tmp/spanish-buddy-texts.json
+# the dictionary for El Andén's words, built once with server/build_dict.py (not in git)
+[ -f server/dict.sqlite3 ] && rsync -az -e "$SSH" server/dict.sqlite3 $HOST:/srv/spanish-buddy/dict.sqlite3
 # the Python that records the voice (tts.py): its own venv with edge-tts. Azure needs only the key, the same as Nibelung's:
 # copied from /etc/nibelung.env into /etc/spanish-buddy.env without showing it
 $SSH $HOST '[ -x /srv/spanish-buddy/tts/bin/python ] || python3 -m venv /srv/spanish-buddy/tts; /srv/spanish-buddy/tts/bin/pip install -q --upgrade edge-tts

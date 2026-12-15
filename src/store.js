@@ -4,7 +4,8 @@
 // On start the app sends what is waiting, then takes the server's copy (a new phone gets everything back).
 import { fromLeitner } from "./srs.js";
 
-export const API = "https://spanish-buddy.51-170-52-105.sslip.io/api";
+// VITE_API: a server.py on this machine, to try changes to the API before they are deployed
+export const API = import.meta.env?.VITE_API || "https://spanish-buddy.51-170-52-105.sslip.io/api";
 
 // what each key holds, and so how a change to it becomes outbox entries (one per row on the server)
 const MAPS = ["cards", "misses", "verbs", "verbCards", "mosaicDates", "diary"]; // { id: value }: changed entries

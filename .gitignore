@@ -2,3 +2,4 @@ node_modules
 dist
 push-subscriptions.txt
 __pycache__/
+server/dict.sqlite3

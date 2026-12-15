@@ -1,0 +1,75 @@
+/* the film of El Andén's number 0 (Numero0.jsx); the page itself is styled by .an-* in styles.css */
+.n0-floor { position: absolute; inset: 0; }
+.n0.floor .n0-floor { filter: blur(3px); opacity: .6; }
+.n0 .an-paper { margin: 0; padding: 52px 18px 24px; }
+.n0 .an-paper h1 { margin-top: 14px; font-size: 30px; }
+.n0 .an-dek { margin: 8px 0 12px; font-size: 16px; }
+.n0 .an-body { font-size: 20px; }
+.n0 .an-first::first-letter { font-size: 60px; }
+
+/* her picture, in the paper's ink, with the dots of cheap newsprint */
+.n0-photo { margin: 0 0 12px; }
+.n0-print { position: relative; height: 212px; overflow: hidden; border: 1px solid var(--ink); filter: url(#n0-ink); }
+.n0-print > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; }
+.n0-print .mascot-wrap { position: absolute; left: 50%; top: 2px; margin: 0; transform: translateX(-50%); }
+.n0-print .mascot, .n0-print .mascot * { animation: none !important; }
+.n0-held { position: absolute; left: 50%; bottom: -14px; width: 190px; height: 78px; margin-left: -95px; overflow: visible; }
+.n0-print::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(0, 0, 0, .34) 28%, transparent 34%) 0 0 / 4px 4px; mix-blend-mode: multiply; }
+.n0-photo figcaption { margin-top: 5px; font: italic 13px/1.3 var(--serif); color: #4a5677; }
+
+/* the bundle: the stack, the copy on top, the twine */
+.n0-bundle { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; text-align: left; animation: n0-fall .62s cubic-bezier(.5, 0, .9, .6) both; }
+@keyframes n0-fall {
+  0% { opacity: 0; transform: translateY(-30vh) scale(2.1) rotate(16deg); }
+  25% { opacity: 1; }
+  70% { transform: none; animation-timing-function: ease-out; }
+  84% { transform: translateY(-9px) scale(1.018) rotate(-.6deg); animation-timing-function: ease-in; }
+  100% { transform: none; }
+}
+.n0-stack, .n0-tie { position: absolute; left: 0; right: 0; top: 0; transform-origin: 50% 50%; }
+.n0-stack { background: #e8e1d0; transition: opacity .5s .55s;
+  box-shadow: 1px 5px 0 #f4eedf, 1px 7px 0 #b8ad95, 2px 12px 0 #efe8d7, 2px 14px 0 #b8ad95, 1px 19px 0 #f4eedf, 1px 21px 0 #b8ad95, 3px 26px 0 #e9e2d0, 3px 28px 0 #b8ad95, 2px 33px 0 #f1eada, 2px 35px 0 #a79b82,
+    6px 52px 34px rgba(43, 33, 20, .55); }
+.n0-sheet { position: absolute !important; inset: 0; transform-origin: 50% 0; pointer-events: none; }
+.n0-bundle .n0-sheet { transform: translateY(13vh) scale(.68) rotate(-5deg); transform-origin: 50% 25%; }
+.n0-half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: #fbf8f0; }
+.n0-half.upper { top: 0; box-shadow: 0 1px 0 rgba(27, 47, 94, .12); }
+.n0-half.lower { top: 50%; transform-origin: 50% 0; backface-visibility: hidden; }
+.n0-half.lower > div { margin-top: -50vh; }
+.n0-bundle .n0-half.lower { transform: perspective(1400px) rotateX(-178deg); }
+.n0.folding > .n0-sheet .n0-half.upper { box-shadow: 0 12px 26px -8px rgba(27, 47, 94, .45); }
+
+.n0-twine { display: block; overflow: visible; filter: drop-shadow(0 3px 2px rgba(43, 33, 20, .4)); }
+.n0-twine g { transition: transform .5s cubic-bezier(.5, 0, .8, .4), opacity .3s .2s; }
+.n0.wait-cord .n0-twine .bow { animation: n0-tug 1.5s ease-in-out .9s infinite; }
+@keyframes n0-tug { 0%, 55%, 100% { transform: none; } 65% { transform: rotate(-5deg) scale(1.06); } 78% { transform: rotate(4deg) scale(1.06); } }
+.n0.opening .n0-twine g { opacity: 0; }
+.n0.opening .n0-twine .up { transform: translateY(-110%); }
+.n0.opening .n0-twine .down { transform: translateY(110%); }
+.n0.opening .n0-twine .left { transform: translateX(-110%); }
+.n0.opening .n0-twine .right { transform: translateX(110%); }
+.n0.opening .n0-twine .bow { transform: rotate(50deg) scale(.2); transition-duration: .3s; }
+.n0.opening .n0-stack { opacity: 0; }
+
+/* what it raises from the paving when it lands */
+.n0-dust { position: absolute; left: 50%; top: 40vh; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: #efe8d8; opacity: 0;
+  animation: n0-dust .7s ease-out .42s both; }
+@keyframes n0-dust { 0% { opacity: .85; transform: rotate(var(--a)) translateX(110px) scale(.5); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(235px) scale(1.7); } }
+
+/* the open page: the word and the button she is asked for glow until she taps */
+.n0-scroll { position: absolute; inset: 0; overflow-y: auto; background: #fbf8f0; }
+.n0-read { min-height: 100%; padding-bottom: 225px; }
+.n0.wait-word .an-w[data-s="2"][data-k="3"], .n0.wait-satz .an-acts button { animation: n0-glow 1.3s ease-in-out infinite; }
+@keyframes n0-glow { 50% { background: #f4dfa9; box-shadow: 0 0 0 4px #f4dfa9; } }
+
+/* the last steps, over the home screen: Adrián stands above its tabs */
+.n0-home { isolation: isolate; position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+.n0-home .an-front { animation: none; }
+.n0.home .film-guide { bottom: calc(env(safe-area-inset-bottom) + 124px); }
+.n0-ring { position: absolute; border: 4px solid var(--red); border-radius: 16px; pointer-events: none; animation: n0-ring 1.2s ease-in-out infinite; }
+@keyframes n0-ring { 50% { transform: scale(1.07); box-shadow: 0 0 0 7px rgba(196, 87, 47, .22); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .n0-bundle, .n0-dust, .n0-ring, .n0 .bow, .n0 .an-w, .n0 .an-acts button { animation: none !important; }
+  .n0-twine g, .n0-stack { transition: none; }
+}

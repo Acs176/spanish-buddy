@@ -4,7 +4,8 @@ import Angela from "./Angela.jsx";
 import Postcards, { hasUnread } from "./Postcards.jsx";
 import Verbs, { kilnReady, verbCount } from "./Verbs.jsx";
 import VerbCards, { verbCardsDue } from "./VerbCards.jsx";
-import Stories, { storyNew, markRead, StoryCard } from "./Story.jsx";
+import Stories, { storyNew } from "./Story.jsx";
+import Anden, { paperNew, PaperFront } from "./Anden.jsx";
 import Posesivos from "./Posesivos.jsx";
 import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies } from "./Mosaic.jsx";
 import { Welcome, Film, Tour, NEWS, nextNews, markSeen } from "./Welcome.jsx";
@@ -114,7 +115,8 @@ export default function App() {
   const [unknownBasics, setUnknown] = useState(loadUnknown);
   const [sweep, setSweep] = useState("auto"); // the Kennst-du-die-schon screen: auto (when there are basics to sort), on, off
   const [splashing, setSplashing] = useState(true);
-  const [story, setStory] = useState(null); // a story opened from the home card
+  const [papers, setPapers] = useState([]); // El Andén's articles, oldest first (Anden.jsx)
+  const [paper, setPaper] = useState(null); // the one opened from the home screen
   // an announcement she hasn't seen (Welcome.jsx): the envelope (and its letter, if any) first, then its tour over the home screen
   const [news, setNews] = useState(() => { const n = nextNews(); return n && { n, stage: "letter" }; });
   // ponytail: mock splash, a fixed 2 s. Drop the timer once there is real loading to wait for.
@@ -124,7 +126,7 @@ export default function App() {
 
   // the copy from last time right away (offline too), then the server's when it answers
   useEffect(() => {
-    const show = d => { audio = d.audio ?? {}; setStories(d.stories ?? []); setWords(d.words); };
+    const show = d => { audio = d.audio ?? {}; setStories(d.stories ?? []); setPapers(d.news ?? []); setWords(d.words); };
     const cached = cachedData();
     if (cached) show(cached);
     fetchData().then(show, () => cached || setWords([]));
@@ -147,7 +149,6 @@ export default function App() {
   const seen = () => { markSeen(news.n); const n = nextNews(); setNews(n && { n, stage: "letter" }); };
   const afterFilm = () => news.n.steps ? setNews({ ...news, stage: "tour" }) : seen();
   if (news?.stage === "letter") return <Welcome key={news.n.id} news={news.n} done={() => news.n.film ? setNews({ ...news, stage: "film" }) : afterFilm()} />;
-  if (news?.stage === "film") return <Film key={news.n.id} load={news.n.film} done={afterFilm} />;
 
   // basic words wait outside the deck until she has said whether she knows them
   const deck = words.filter(w => !w.basic || progress[w.id] || unknownBasics.includes(w.id));
@@ -166,8 +167,9 @@ export default function App() {
   const home = () => setScreen("home");
   const replay = () => { setScreen("home"); setNews({ n: NEWS[0], stage: "letter" }); };
   const arrive = () => setScreen("arrival");
-  const homeScreen = calm => <Home words={deck} progress={progress} go={setScreen} stories={stories} calm={calm}
-    read={st => { markRead(st); setStory(st); setScreen("story"); window.scrollTo(0, 0); }} />;
+  const homeScreen = calm => <Home words={deck} progress={progress} go={setScreen} stories={stories} papers={papers} calm={calm}
+    read={p => { setPaper(p); setScreen("paper"); window.scrollTo(0, 0); }} />;
+  if (news?.stage === "film") return <Film key={news.n.id} load={news.n.film} done={afterFilm} home={homeScreen(true)} />;
   // the tour, over the screen its step is on
   if (news?.stage === "tour") {
     const at = news.at ?? 0, on = news.n.steps[at][2]?.on;
@@ -185,7 +187,8 @@ export default function App() {
   if (screen === "verbs") return <Verbs done={home} />;
   if (screen === "verbcards") return <VerbCards done={home} />;
   if (screen === "posesivos") return <Posesivos words={deck} done={home} />;
-  if (screen === "story") return <Stories stories={stories} first={story} done={() => { setStory(null); home(); }} />;
+  if (screen === "story") return <Stories stories={stories} done={home} />;
+  if (screen === "paper") return <Anden papers={papers} first={paper} deck={deck} done={() => { setPaper(null); home(); }} />;
   if (screen === "settings") return <Settings done={home} replay={replay} />;
   if (screen === "trophies") return <Trophies learned={countLearned(deck, progress).learned} done={home} />;
   if (screen === "list") return <WordList words={deck} progress={progress} done={home} />;
@@ -278,23 +281,25 @@ const GAMES = [
   ["practice", "Üben", "Lücken, Hören, Schreiben", <><path d="M12 1.5 14.4 14H9.6Z" fill="#2f4f9d" /><path d="M6.5 14h11v2.2h-11Z" fill="#e0b050" /><path d="M11 16.2h2V21h-2Z" fill="#2f4f9d" stroke="none" /><circle cx="12" cy="22" r="1.4" fill="#c4572f" stroke="none" /></>],
   // an open book, a red ribbon bookmark
   ["story", "Geschichten", "Jeden Tag eine neue", <><path d="M12 6C9.5 4.3 6.5 4 3 4.5v14c3.5-.5 6.5-.2 9 1.5 2.5-1.7 5.5-2 9-1.5v-14C17.5 4 14.5 4.3 12 6Z" fill="#fffdf8" /><path d="M12 6v14" /><path d="M15.5 4.6v6l1.5-1.3 1.5 1.3V4.5" fill="#c4572f" stroke="none" /><path d="M5.5 8.5c1.8-.2 3.5 0 4.5.6M5.5 11.5c1.8-.2 3.5 0 4.5.6" stroke="#e0b050" /></>],
+  // a folded newspaper, its masthead and a red section band
+  ["paper", "El Andén", "Nachrichten auf Spanisch", <><path d="M4 4.5h13.5v15H5.5A1.5 1.5 0 0 1 4 18Z" fill="#fffdf8" /><path d="M17.5 8H20v10a1.5 1.5 0 0 1-3 0" fill="#fffdf8" /><path d="M6.5 7.5h8.5" strokeWidth="2.2" /><path d="M6.5 10.5h5" stroke="#c4572f" strokeWidth="2.2" /><path d="M6.5 13.5h8.5M6.5 16.5h8.5" stroke="#a9b9de" /></>],
   ["verbs", "¿Quién?", "Verben: wer macht was?", <><g fill="#2f4f9d" stroke="none">{[0, 60, 120, 180, 240, 300].map(r => <ellipse key={r} cx="12" cy="6.5" rx="2.6" ry="4.6" transform={`rotate(${r} 12 12)`} />)}</g><circle cx="12" cy="12" r="2.4" fill="#e0b050" stroke="none" /><circle cx="12" cy="12" r="1" fill="#c4572f" stroke="none" /></>],
   // a key falling, two raindrops beside it
   ["posesivos", "¿De quién es?", "mi, tu, su… mío, tuyo…", <><circle cx="9" cy="9" r="4.5" fill="#e0b050" /><circle cx="9" cy="9" r="1.5" fill="#fffdf8" /><path d="M12.2 12.2 20 20M16.5 16.5l-2 2M18.5 18.5l-1.5 1.5" /><path d="M19 3.5c-1 1.5-1.5 2.3-1.5 3a1.5 1.5 0 0 0 3 0c0-.7-.5-1.5-1.5-3ZM5 15.5c-.8 1.2-1.2 1.9-1.2 2.4a1.2 1.2 0 0 0 2.4 0c0-.5-.4-1.2-1.2-2.4Z" fill="#2f4f9d" stroke="none" /></>],
 ];
-function Home({ words, progress, go, stories, calm, read }) {
+export function Home({ words, progress, go, stories, papers, calm, read }) {
   const now = useNow();
   useEffect(() => { startMusic("casual"); return stopMusic; }, []);
   const [games, setGames] = useState(false);
-  const fresh = { story: storyNew(stories), verbs: kilnReady() }; // something new inside: a red dot on the game and on Spiele
+  const fresh = { story: storyNew(stories), paper: paperNew(papers), verbs: kilnReady() }; // something new inside: a red dot on the game and on Spiele
   // words usually arrive late in the evening, so a word received on day D is the word of the day on D+1
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1); // setDate, not now - DAY: DST days aren't 24h
   const wotds = words.filter(w => w.added === localDay(yesterday)); // a message can teach several
   const wotd = wotds[0];
-  // no word from Adrián today: the card is never empty. Today's story while she hasn't read it, then the next word
-  // waiting in her deck, and only when both are done a quiet line.
-  const story = !wotd && fresh.story ? stories.at(-1) : null;
-  const next = !wotd && !story ? nextNew(words, progress) : null;
+  // no word from Adrián today: the card is never empty. El Andén while there is news she hasn't opened, then the next
+  // word waiting in her deck, and only when both are done a quiet line.
+  const paper = !wotd && fresh.paper ? papers.at(-1) : null;
+  const next = !wotd && !paper ? nextNew(words, progress) : null;
   const due = dueCount(words, progress);
   const { learned } = countLearned(words, progress);
   const toNext = (MILESTONES[reached(learned)] ?? learned) - learned;
@@ -336,7 +341,7 @@ function Home({ words, progress, go, stories, calm, read }) {
       <Mascot mood={talking ? "talk" : "idle"} size={104} say={greeting(now)} onPoke={poke} />
       {wotds.length > 1 ? <Deck words={wotds} now={now} />
         : wotd ? <section className="card wotd"><Seal /><Stamp now={now} /><WordFace w={wotd} /></section>
-        : story ? <StoryCard story={story} read={read} />
+        : paper ? <PaperFront paper={paper} open={read} />
         : next ? <section className="card wotd"><Seal top="Neu" bottom="für dich" /><Stamp now={now} /><WordFace w={next} /></section>
         : <section className="card wotd empty">
           <Stamp now={now} />
@@ -385,7 +390,7 @@ function Home({ words, progress, go, stories, calm, read }) {
         <i className="grip" aria-hidden="true" />
         <h2 className="title">Spiele</h2>
         <div className="games">
-          {GAMES.filter(([id]) => id !== "story" || stories.length).map(([id, label, sub, icon]) => (
+          {GAMES.filter(([id]) => (id !== "story" || stories.length) && (id !== "paper" || papers.length)).map(([id, label, sub, icon]) => (
             <button key={id} onClick={() => go(id)}>
               <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
               <b>{label}</b>
@@ -404,12 +409,14 @@ export const Duo = ({ adrian = "idle", angela = "idle", say, size = 84 }) => (
   <div className="duo"><Mascot mood={adrian} size={size} say={say} /><Angela mood={angela} size={size} /></div>
 );
 
-export const Top = ({ done, progress }) => (
+// children: the screen's own buttons, at the other end from the close one
+export const Top = ({ done, progress, children }) => (
   <header className="top">
     <button className="close" onClick={done} aria-label="Schließen">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
     </button>
     {progress != null && <div className="bar"><i style={{ width: `${progress * 100}%` }} /></div>}
+    {children}
   </header>
 );
 

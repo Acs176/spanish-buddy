@@ -12,6 +12,12 @@ card = lambda es, de: {"es": es, "de": de, "en": "x", "type": "noun", "topic": "
 if "daily reading story" in p:
     print(json.dumps({"title": "En la roca", "de": "Am Fels", "sentences": [{"es": "Hola.", "de": "Hallo."}], "new": [{"es": "roca", "de": "Fels"}],
           "questions": [{"es": "¿Dónde?", "de": "Wo?", "answer": "roca", "options": ["roca", "mar", "casa"]}] * 3}))
+elif "You prepare a news article" in p and "boom" not in p:
+    import re
+    n, g = (int(re.search(rf"exactly (\d+) {w}", p).group(1)) for w in ("German sentences", "glossary words"))
+    print(json.dumps({"de": "Titel", "sentences": [f"Satz {i}" for i in range(n)], "glossary": [{"es": "x", "de": "das Wort", "text": "Erklärung"}] * g,
+          "questions": [{"es": "¿Qué?", "de": "Was?", "answer": "sí", "options": ["sí", "no", "nada"]}] * 3,
+          "lemmas": {"Estrellas": "estrella", "encontraron": "encontrar", "galaxia": "la galaxia", "que": "qué", "agujeros": "el agujero"}}))
 elif "boom" in p:
     sys.exit(1)
 else:
@@ -19,7 +25,7 @@ else:
     print("Sure:", json.dumps([card("la semana", "die Woche")] + ([card("el mes", "der Monat")] if "mes" in msg else [])))
 """)
 os.chmod(fake, 0o755)
-os.environ.update(SB_DB=os.path.join(tmp, "t.db"), SB_TOKEN="her", SB_ADMIN_TOKEN="him", CLAUDE=fake)
+os.environ.update(DICT_DB=os.path.join(tmp, "dict.sqlite3"), SB_DB=os.path.join(tmp, "t.db"), SB_TOKEN="her", SB_ADMIN_TOKEN="him", CLAUDE=fake)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import server  # noqa: E402
 
@@ -224,4 +230,59 @@ server.voice_all()  # only the one that failed
 assert [t for t, _, _ in log()[1]] == ["Es mi móvil."] and "Es mi móvil." in call("GET", "/api/data", token=None)[1]["audio"]
 server.voice_all()
 assert len(log()) == 2, "nothing left to record"
+
+# news: Planeta Fácil's feed, read and translated; their correspondents' pieces (Sociedad) left out; a failure tried again
+item = lambda slug, day, cat, title, body: f"""<item><title>{title}</title><link>https://planetafacil.plenainclusion.org/{slug}/</link>
+<pubDate>{day} 08:00:00 +0000</pubDate><category><![CDATA[{cat}]]></category><content:encoded><![CDATA[{body}]]></content:encoded></item>"""
+galaxy = """<p class="wp-block-paragraph">La Agencia Espacial Europea ha presentado<br>el mapa de nuestra <strong>galaxia</strong>.<br>Tiene 2.000 millones de estrellas.</p>
+<h2 class="wp-block-heading">¿Qué han encontrado?</h2>
+<ul class="wp-block-list"><li>Encontraron <strong>agujeros negros</strong><br>que antes no conocían.</li></ul>
+<h2 class="wp-block-heading"><strong>Glosario</strong></h2>
+<ul class="wp-block-list"><li><strong>Galaxia:</strong> <br>Conjunto de muchísimas estrellas.</li></ul>
+<p class="wp-block-paragraph"><strong>Agujero negro.</strong> <br>Zona del espacio <br>que atrae la luz.</p>
+<p class="wp-block-paragraph"><strong>Más información</strong></p>
+<p class="wp-block-paragraph">Enlace a la noticia original<br><a href="https://www.rtve.es/noticias/gaia.shtml">Millones de estrellas</a></p>
+<p>La entrada <a href="https://planetafacil.plenainclusion.org/galaxia/">Galaxia</a> se publicó primero en <a href="https://planetafacil.plenainclusion.org">Planeta Fácil</a>.</p>"""
+feed = f"""<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+{item("poema", "Fri, 11 Dec 2026", "Sociedad", "Un poema", "<p>Un poema.</p>")}
+{item("boom", "Thu, 10 Dec 2026", "Cultura", "boom", "<p>Falla.</p>")}
+{item("galaxia", "Wed, 09 Dec 2026", "Noticias del mundo", "El mapa de la galaxia", galaxy)}
+</channel></rss>"""
+server.fetch = lambda url: feed if "planetafacil" in url else "down"  # the other site down: these come all the same
+assert server.fetch_news() == ["El mapa de la galaxia"]
+n = call("GET", "/api/data", token=None)[1]["news"]
+assert [x["title"] for x in n] == ["El mapa de la galaxia"] and n[0]["day"] == "2026-12-09" and n[0]["category"] == "Noticias del mundo", n
+assert [(s["es"], {k for k in s if k not in ("es", "de")}) for s in n[0]["sentences"]] == [
+    ("La Agencia Espacial Europea ha presentado el mapa de nuestra galaxia.", {"p"}), ("Tiene 2.000 millones de estrellas.", set()),
+    ("¿Qué han encontrado?", {"h"}), ("Encontraron agujeros negros que antes no conocían.", {"li"})], n[0]["sentences"]
+assert [s["de"] for s in n[0]["sentences"]] == ["Satz 0", "Satz 1", "Satz 2", "Satz 3"] and n[0]["de"] == "Titel"
+assert n[0]["new"] == [{"es": "Galaxia", "de": "das Wort", "text": {"es": "Conjunto de muchísimas estrellas.", "de": "Erklärung"}},
+                       {"es": "Agujero negro", "de": "das Wort", "text": {"es": "Zona del espacio que atrae la luz.", "de": "Erklärung"}}], n[0]["new"]
+assert n[0]["source"] == "https://www.rtve.es/noticias/gaia.shtml" and len(n[0]["questions"]) == 3
+assert "lemmas" not in n[0] and n[0]["words"] == {}  # no dictionary yet: no words
+# the word she taps: a form gets its dictionary word (Claude's lemma), with el/la, and its German; unknown ones are left out
+import sqlite3  # noqa: E402
+with sqlite3.connect(server.DICT) as d:
+    d.execute("CREATE TABLE entry (word TEXT PRIMARY KEY, de TEXT NOT NULL, article TEXT, small INTEGER NOT NULL DEFAULT 0)")
+    d.executemany("INSERT INTO entry VALUES (?, ?, ?, ?)", [("estrella", "Stern", "la", 0), ("encontrar", "finden", None, 0), ("galaxia", "Galaxie", "la", 0),
+                                                            ("mapa", "Karte", "el", 0), ("agujero", "Loch", None, 0), ("que", "dass", None, 1), ("el", "der", None, 1), ("de", "von", None, 1)])
+w = call("GET", "/api/data", token=None)[1]["news"][0]["words"]
+assert w == {"mapa": ["el mapa", "Karte"], "galaxia": ["la galaxia", "Galaxie"], "estrellas": ["la estrella", "Stern"],
+             "encontraron": ["encontrar", "finden"], "que": ["que", "dass"], "el": ["el", "der"], "de": ["de", "von"],
+             "agujeros": ["el agujero", "Loch"]}, w  # the article from Claude when the dictionary has none
+assert server.fetch_news() == [] and server.fetch_news() == []  # the one that fails: up to TRIES, then left alone
+with server.db() as con:
+    assert con.execute("SELECT tries, data FROM news WHERE url LIKE '%boom%'").fetchone()[:] == (server.TRIES, None)
+# Spanish in Levels: only level 1, without its date and credits; the last of its day, so the home screen's
+level = lambda n: f"""<item><title>Cierran pizzerías en EE. UU. – nivel {n}</title><link>https://www.spanishinlevels.com/products/pizza-level-{n}/</link>
+<pubDate>Wed, 09 Dec 2026 06:00:00 +0000</pubDate><category><![CDATA[Noticias]]></category><content:encoded><![CDATA[<p>09-12-2026 07:00</p>
+<p>En EE. UU. cierran muchas pizzerías. La gente gasta menos.</p>
+<p>Puedes ver el vídeo original en la sección de Nivel 3.</p>
+<p>The post <a href="https://www.spanishinlevels.com/x/">Cierran</a> appeared first on Spanish news.</p>]]></content:encoded></item>"""
+levels = f"""<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>{level(1)}{level(2)}{level(3)}</channel></rss>"""
+server.fetch = lambda url: levels if "spanishinlevels" in url else feed
+assert server.fetch_news() == ["Cierran pizzerías en EE. UU."]
+n = call("GET", "/api/data", token=None)[1]["news"]
+assert [x["title"] for x in n] == ["El mapa de la galaxia", "Cierran pizzerías en EE. UU."] and n[1]["category"] == "Nivel 1", n
+assert [(s["es"], s.get("p")) for s in n[1]["sentences"]] == [("En EE. UU. cierran muchas pizzerías.", True), ("La gente gasta menos.", None)], n[1]["sentences"]
 print("ok")

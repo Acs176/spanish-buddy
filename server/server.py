@@ -5,7 +5,8 @@ lives only on her phone.
 
     python3 server.py                  serve on 127.0.0.1:8788 (Caddy proxies https://spanish-buddy.<vm>.sslip.io/api/*)
     python3 server.py tick             hourly (systemd timer): retry waiting words, write today's story if missing,
-                                       send her daily reminder when it's her hour
+                                       bring the news, send her daily reminder when it's her hour
+    python3 server.py news             bring the news now (see fetch_news)
     python3 server.py import FILE.json [SUBS.txt]   one-off: the old public/words.json and push-subscriptions.txt
 
 Env: SB_TOKEN (Angela's app: her progress and her words), SB_ADMIN_TOKEN (Adrián: his words, the Mac's send.py),
@@ -17,6 +18,7 @@ Env: SB_TOKEN (Angela's app: her progress and her words), SB_ADMIN_TOKEN (Adriá
 TZ should be Europe/Madrid: "today" for stories and words is her day, not UTC's.
 """
 import fcntl, hashlib, hmac, json, os, random, re, shutil, sqlite3, subprocess, sys, threading, time, unicodedata
+import urllib.request
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -83,6 +85,31 @@ Return ONLY JSON, no prose, no code fences:
   "questions": [{{"es": "simple Spanish question about the story", "de": "German translation", "answer": "short Spanish answer", "options": ["answer + 2 wrong short Spanish answers"]}}]}}  // exactly 3 questions
 """
 
+NEWS = """You prepare a news article for a native GERMAN speaker learning SPANISH FROM SPAIN. The article is in easy
+Spanish: she reads it in Spanish and taps a sentence to see it in German.
+
+Title: {title}
+
+The article, one sentence per line:
+{sentences}
+
+Its glossary, the article's own explanations of its harder words:
+{glossary}
+
+Return ONLY JSON, no prose, no code fences:
+{{"de": "the title in German",
+  "sentences": ["the German translation of each sentence above, in the same order: exactly {n} German sentences"],
+  "glossary": [{{"es": "the glossary word exactly as given", "de": "just its German word, nouns with der/die/das, no explanation",
+                "text": "its explanation, translated into German"}}],  // exactly {g} glossary words, same order
+  "questions": [{{"es": "simple Spanish question about the article", "de": "German translation", "answer": "short Spanish answer", "options": ["answer + 2 wrong short Spanish answers"]}}],  // exactly 3 questions
+  "lemmas": {{"word as written in the article, lowercase": "the word as a dictionary lists it, lowercase, nouns with el/la"}}}}
+"lemmas" is for the dictionary she taps words in: every word of the article and its title that a dictionary doesn't list as
+written, and every noun. Plurals become singular, nouns with their article ("estrellas": "la estrella", "planeta": "el
+planeta"), adjectives masculine singular ("cercanas": "cercano"), verb forms the infinitive ("encontraron": "encontrar",
+"mueven": "mover", "ha": "haber"). Leave out any other word already as a dictionary lists it.
+Natural German, the way a German newspaper would say it, but close enough that she can match it to the Spanish.
+"""
+
 SCHEMA = """
 -- content: written here, read by everyone (GET /api/data is public, like words.json on Pages was)
 CREATE TABLE IF NOT EXISTS inbox (                -- every message that may teach words, before and after Claude
@@ -108,6 +135,10 @@ CREATE TABLE IF NOT EXISTS stories (             -- one a day (the first day had
   id INTEGER PRIMARY KEY, day TEXT NOT NULL, title TEXT NOT NULL, de TEXT NOT NULL,
   sentences TEXT NOT NULL, new TEXT NOT NULL, questions TEXT NOT NULL,     -- JSON
   UNIQUE (day, title));
+CREATE TABLE IF NOT EXISTS news (               -- El Andén's articles (fetch_news), one to three a day
+  url TEXT PRIMARY KEY, day TEXT NOT NULL,
+  data TEXT,                                      -- JSON, the article as the app gets it; NULL until Claude translated it
+  tries INTEGER NOT NULL DEFAULT 0, error TEXT);
 CREATE TABLE IF NOT EXISTS subscriptions (endpoint TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- audio (text -> mp3 on Pages), whatsapp_last
 
@@ -334,6 +365,60 @@ def save_story(con, st):
                 (st["day"], st["title"], st["de"], *(json.dumps(st[k], ensure_ascii=False) for k in ("sentences", "new", "questions"))))
 
 
+# ---------- news: Spanish in Levels (spanishinlevels.py) and Planeta Fácil (planetafacil.py), with a German translation
+# she can tap, like the stories ----------
+NEWS_KEEP = 40  # the newest ones the app gets, all in the Hemeroteca: some two weeks
+DICT = os.environ.get("DICT_DB", os.path.join(HERE, "dict.sqlite3"))  # Spanish-German, from build_dict.py
+
+
+def fetch(url):
+    # Python's own User-Agent: Planeta Fácil's firewall drops requests from an unknown one
+    with urllib.request.urlopen(url, timeout=30) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def fetch_news():
+    """the feeds' articles she doesn't have yet, oldest first, each translated by Claude: sentences, glossary and 3
+    questions. One that fails is tried again on the next tick, up to TRIES times. Returns the new titles."""
+    import planetafacil, spanishinlevels
+    items, new = [], []
+    for site in (planetafacil, spanishinlevels):
+        try:
+            items += reversed(site.articles(fetch(site.FEED)))
+        except Exception as e:  # that site down...: the other one's, and this one next hour
+            print(f"news {site.FEED}: {e}", file=sys.stderr)
+    with busy():
+        for a in items:
+            with db() as con:
+                r = con.execute("SELECT data, tries FROM news WHERE url = ?", (a["url"],)).fetchone()
+            if r and (r["data"] or r["tries"] >= TRIES):
+                continue
+            try:
+                t = ask(NEWS.format(title=a["title"], n=len(a["sentences"]), g=len(a["glossary"]),
+                                    sentences="\n".join(x["es"] for x in a["sentences"]),
+                                    glossary="\n".join(f"{g['es']}: {g['text']}" for g in a["glossary"]) or "(none)"), "{", "}")
+                assert len(t["sentences"]) == len(a["sentences"]) and len(t["glossary"]) == len(a["glossary"]), "translation doesn't match"
+                assert len(t["questions"]) == 3 and all(q["answer"] in q["options"] for q in t["questions"]), "bad questions"
+                assert isinstance(t.get("lemmas", {}), dict), "bad lemmas"
+            except Exception as e:  # bad JSON, Claude down...
+                with db() as con:
+                    con.execute("INSERT INTO news (url, day, tries, error) VALUES (?, ?, 1, ?) "
+                                "ON CONFLICT (url) DO UPDATE SET tries = tries + 1, error = excluded.error", (a["url"], a["day"], str(e)[:300]))
+                print(f"news {a['url']}: {e}", file=sys.stderr)
+                continue
+            for q in t["questions"]:
+                random.shuffle(q["options"])
+            st = {k: a[k] for k in ("url", "day", "title", "category", "source") if k in a} | {
+                "de": t["de"], "sentences": [x | {"de": de} for x, de in zip(a["sentences"], t["sentences"])],
+                "new": [{"es": g["es"], "de": tg["de"], "text": {"es": g["text"], "de": tg["text"]}} for g, tg in zip(a["glossary"], t["glossary"])],
+                "questions": t["questions"], "lemmas": {k.lower(): v.lower() for k, v in t.get("lemmas", {}).items() if isinstance(v, str)}}
+            with db() as con:
+                con.execute("INSERT INTO news (url, day, data) VALUES (?, ?, ?) ON CONFLICT (url) DO UPDATE SET data = excluded.data, error = NULL",
+                            (a["url"], a["day"], json.dumps(st, ensure_ascii=False)))
+            new.append(a["title"])
+    return new
+
+
 # ---------- notifications ----------
 PUSH_JS = """
 import * as wp from 'web-push';
@@ -511,7 +596,40 @@ def content(con):
                for r in con.execute("SELECT * FROM stories ORDER BY day, id")]
     own = own_audio(con)
     voiced = {t: AUDIO_URL + audio_name(t, v) for t, v in spoken(con, own).items() if os.path.exists(os.path.join(AUDIO_DIR, audio_name(t, v)))}
-    return {"words": words, "stories": stories, "audio": voiced | own}
+    # the last one is the home screen's: on a day with both, Spanish in Levels's, the easier one
+    news = [json.loads(r[0]) for r in con.execute("SELECT data FROM news WHERE data IS NOT NULL ORDER BY day DESC, "
+                                                  "url LIKE 'https://www.spanishinlevels.com/%' DESC, rowid DESC LIMIT ?", (NEWS_KEEP,))][::-1]
+    return {"words": words, "stories": stories, "news": glossed(news), "audio": voiced | own}
+
+
+ARTICLE_RE = re.compile(r"^(el|la|los|las|un|una) ")
+NOUN_RE = re.compile(r"^(el|la) ")
+
+
+def glossed(news):
+    """each article with what the dictionary (DICT) says of its words, for the word she taps: {form: [word, German]}, the
+    word as a dictionary lists it, with el/la for nouns ("galaxias": ["la galaxia", "Galaxie, Galaxis"]). Claude gave the
+    forms' dictionary words ("lemmas") and the nouns' articles, which the dictionary doesn't always know ("el planeta").
+    A form the dictionary doesn't know is left out. Without the dictionary, no words."""
+    d = sqlite3.connect(f"file:{DICT}?mode=ro", uri=True) if os.path.isfile(DICT) else None
+    out = []
+    for a in news:
+        lemmas, words = a.get("lemmas", {}), {}
+        for w in re.findall(r"[^\W\d_]+", " ".join([a["title"]] + [s["es"] for s in a["sentences"]]).lower()) if d else []:
+            if w in words:
+                continue
+            small = d.execute("SELECT 1 FROM entry WHERE word = ? AND small", (w,)).fetchone()  # "los" is "los", not "el"
+            lemma = None if small else lemmas.get(w)
+            for cand in dict.fromkeys([w] if small else [ARTICLE_RE.sub("", lemma or w), w]):
+                r = d.execute("SELECT de, article FROM entry WHERE word = ?", (cand,)).fetchone()
+                if r:
+                    art = NOUN_RE.match(lemma or "") and lemma.split(" ")[0] or r[1]
+                    words[w] = [f"{art} {cand}" if art else cand, r[0]]
+                    break
+        out.append({k: v for k, v in a.items() if k != "lemmas"} | {"words": words})
+    if d:
+        d.close()
+    return out
 
 
 # ---------- voice: Adrián's own recordings (mp3s on Pages, the map in meta) and Azure/Edge for everything else ----------
@@ -730,12 +848,18 @@ if __name__ == "__main__":
     init()
     if sys.argv[1:2] == ["import"]:
         import_old(*sys.argv[2:4])
+    elif sys.argv[1:] == ["news"]:
+        print(f"news: {', '.join(fetch_news()) or 'nothing new'}")
     elif sys.argv[1:] == ["tick"]:
         process_inbox()
         try:
             print(f"story: {write_story() or 'nothing to do'}")
         except Exception as e:  # bad JSON, Claude down...: try again next hour
             print(f"story: skipped ({e})", file=sys.stderr)
+        try:
+            print(f"news: {', '.join(fetch_news()) or 'nothing new'}")
+        except Exception as e:  # the site down...: next hour
+            print(f"news: skipped ({e})", file=sys.stderr)
         try:  # after the story, so the reminder can name it
             r = remind()
             if r:
