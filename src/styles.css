@@ -446,12 +446,8 @@ button.ticket:active:not(:disabled) { transform: translateY(2px) rotate(-.4deg);
 .face.front .german, .question .german { font-size: 28px; line-height: 1.2; }
 .face.front .pos { color: var(--red); font-style: italic; margin-top: 6px; }
 
-/* Verbkarten (VerbCards.jsx): who, the gap sentence and its German; on the back the sentence and the present */
-.vc-who { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 2px; color: var(--muted); font: italic 16px ui-serif, "New York", Georgia, serif; }
-.vc-who b { color: var(--red); font: 700 22px ui-serif, "New York", Georgia, serif; font-style: normal; }
-.verbcards .front .vc-gap, .verbcards .back h2 { font: 700 28px/1.3 ui-serif, "New York", "Iowan Old Style", Georgia, serif; text-align: center; overflow-wrap: anywhere; }
-.verbcards .back h2 .blank { border-bottom: 0; padding: 0; }
-.vc-de { margin: 6px 0 0; text-align: center; color: var(--muted); font: italic 17px/1.35 ui-serif, "New York", Georgia, serif; }
+/* Verbkarten (VerbCards.jsx): the German form; on the back the Spanish one, the present and an example */
+.vc-table caption { padding-bottom: 4px; color: var(--muted); font: italic 16px ui-serif, "New York", Georgia, serif; }
 .vc-table { width: 100%; max-width: 280px; margin: 10px auto 0; border-collapse: collapse; font: 19px ui-serif, "New York", Georgia, serif; }
 .vc-table td { padding: 5px 10px; border-bottom: 1px dashed #d8ccb4; }
 .vc-table td:first-child { width: 45%; color: var(--muted); font-style: italic; }

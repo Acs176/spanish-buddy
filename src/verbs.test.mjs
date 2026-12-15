@@ -1,7 +1,7 @@
 // run: node src/verbs.test.mjs
 import assert from "node:assert/strict";
 import { schedule } from "./srs.js";
-import VERBS, { ALL, VGOAL, VNEW, verbsDue, nextVerb, cardLine, PEOPLE, PETALS, RIVAL, active, daily, SLOTS, key, fill, paint, petals, states, finished, waiting, fire, unlocked, toNext, leftToday, makeRound, verbTexts, verbWords } from "./verbs.js";
+import VERBS, { ALL, VGOAL, VNEW, verbsDue, nextVerb, cardFront, cardLine, PEOPLE, PETALS, RIVAL, active, daily, SLOTS, key, fill, paint, petals, states, finished, waiting, fire, unlocked, toNext, leftToday, makeRound, verbTexts, verbWords } from "./verbs.js";
 
 // the data: six forms, and every line has one gap and a translation per person
 for (const v of VERBS) {
@@ -158,6 +158,10 @@ console.log("verbs ok");
   // the goal: a backlog of reviews stops at VGOAL a day, and leaves no room for a new verb
   const late = Object.fromEntries(VERBS.slice(0, 4).flatMap(v => ALL.map((_, p) => [key(v, p), { st: "review", ivl: 3, ease: 2.5, lapses: 0, due: day - 1, seen: 0 }])));
   assert.equal(verbsDue(late, now, day), VGOAL);
+  // no two cards ask the same thing: "ich bin" says whether it is ser or estar
+  const fronts = VERBS.flatMap(v => ALL.map((_, p) => JSON.stringify(cardFront(v, p))));
+  assert.ok(VERBS.every(v => v.formsDe.length === ALL.length));
+  assert.equal(new Set(fronts).size, fronts.length);
   // every form of every verb has a sentence, and it changes from day to day when there is more than one
   for (const v of VERBS) for (const p of ALL.keys()) assert.ok(cardLine(v, p, day).de[p], key(v, p));
   assert.notEqual(cardLine(VERBS[1], 4, day).es, cardLine(VERBS[1], 4, day + 1).es);

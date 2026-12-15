@@ -8,7 +8,7 @@ import Stories, { storyNew } from "./Story.jsx";
 import Anden, { paperNew, PaperFront } from "./Anden.jsx";
 import Posesivos from "./Posesivos.jsx";
 import Mosaic, { MILESTONES, reached, unseen, Unlock, Trophies } from "./Mosaic.jsx";
-import { Welcome, Film, Tour, NEWS, nextNews, markSeen } from "./Welcome.jsx";
+import { Welcome, Film, Tour, NEWS, nextNews, opening, markSeen } from "./Welcome.jsx";
 import { play, soundOn, setSound } from "./sound.js";
 import { startMusic, stopMusic, musicOn, setMusic, rasgueo } from "./music.js";
 import { schedule, pickNext, dueCount, wait, stage, fromLeitner, check, difficulty, pickHard, miss, knownCard, GOAL, doneToday, nextNew, today, LAGE, lageNext } from "./srs.js";
@@ -118,7 +118,7 @@ export default function App() {
   const [papers, setPapers] = useState([]); // El Andén's articles, oldest first (Anden.jsx)
   const [paper, setPaper] = useState(null); // the one opened from the home screen
   // an announcement she hasn't seen (Welcome.jsx): the envelope (and its letter, if any) first, then its tour over the home screen
-  const [news, setNews] = useState(() => { const n = nextNews(); return n && { n, stage: "letter" }; });
+  const [news, setNews] = useState(() => opening(nextNews()));
   // ponytail: mock splash, a fixed 2 s. Drop the timer once there is real loading to wait for.
   useEffect(() => { const t = setTimeout(() => setSplashing(false), 2000); return () => clearTimeout(t); }, []);
   // asks the browser not to clear our storage when the phone runs low on space
@@ -146,7 +146,7 @@ export default function App() {
   );
   if (!words.length) return <div className="screen center"><Mascot mood="sad" say="Keine Wörter gefunden… Internet an?" /></div>;
 
-  const seen = () => { markSeen(news.n); const n = nextNews(); setNews(n && { n, stage: "letter" }); };
+  const seen = () => { markSeen(news.n); setNews(opening(nextNews())); };
   const afterFilm = () => news.n.steps ? setNews({ ...news, stage: "tour" }) : seen();
   if (news?.stage === "letter") return <Welcome key={news.n.id} news={news.n} done={() => news.n.film ? setNews({ ...news, stage: "film" }) : afterFilm()} />;
 

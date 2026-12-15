@@ -4,7 +4,7 @@ import { get, set } from "./store.js";
 
 // Announcements: a letter from Adrián in an envelope, then a tour with a spotlight on the home screen.
 // Each shows once; the ids she has seen live in store.js "seen". To announce a new feature, add an entry at the end:
-// Every entry opens with the envelope. letter (optional) = paragraphs; without one, opening the envelope goes straight to the tour.
+// Every entry opens with the envelope, except a quick one (quick: true): just its steps, for a small change. letter (optional) = paragraphs; without one, opening the envelope goes straight to the tour.
 // steps (optional) = [CSS selector on the home screen (or a list of them: the spotlight takes them all in), or null for
 // no spotlight, text].
 // film (optional) = () => import("./news/Something.jsx"): a full-screen film in which Adrián shows what is new, over a scene
@@ -130,11 +130,17 @@ export const NEWS = [
     say: "¡Angela, Post für dich!",
     film: () => import("./news/Numero0.jsx"),
   },
+  {
+    id: "verbform",
+    quick: true,
+    steps: [[".tabs button:nth-child(2)", "hola guapa, I added the change you wanted to the verbs. Simply the verb form now. Whatever you need, I'll always make sure you have it <3"]],
+  },
 ];
 
 const readSeen = () => get("seen", []);
 // the oldest announcement she hasn't seen yet, or undefined
 export const nextNews = () => { const seen = readSeen(); return NEWS.find(n => !seen.includes(n.id)); };
+export const opening = n => n && { n, stage: n.quick ? "tour" : "letter" }; // how it starts, see App.jsx
 export function markSeen(n) {
   const ids = n.id === NEWS[0].id ? NEWS.map(x => x.id) : [...new Set([...readSeen(), n.id])];
   set("seen", ids);
@@ -223,7 +229,7 @@ export function Tour({ steps, i, go, done }) {
         <div>
           <p>{text}</p>
           <div className="tip-row">
-            <small>{i + 1} / {steps.length}</small>
+            <small>{steps.length > 1 && `${i + 1} / ${steps.length}`}</small>
             {!last && <button className="btn ghost" onClick={done}>Überspringen</button>}
             <button className="btn primary" onClick={next}>{last ? "¡Vamos!" : "Weiter"}</button>
           </div>

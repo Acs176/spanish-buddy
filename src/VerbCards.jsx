@@ -1,16 +1,14 @@
 import { useEffect, useState } from "react";
 import { Duo, Orn, Speak, Top, speak } from "./App.jsx";
-import { ALL, VGOAL, cardLine, fill, nextVerb, verbsDue } from "./verbs.js";
+import { ALL, VGOAL, cardFront, cardLine, fill, nextVerb, verbsDue } from "./verbs.js";
 import { doneToday, schedule, today, wait } from "./srs.js";
 import { play } from "./sound.js";
 import { get, set } from "./store.js";
 
 // Verbkarten: every form of every verb as a flashcard (verbs.js), apart from the word cards and with their own goal.
-// Front: who, the German sentence, the Spanish one with a gap. Back: the sentence, and the verb's whole present.
+// German to Spanish only, she has to recall the form. Front: "wir haben". Back: "tenemos", the verb's whole present, and an example.
 const load = () => get("verbCards", {});
 export const verbCardsDue = () => verbsDue(load());
-const cap = s => s[0].toUpperCase() + s.slice(1); // the form opening the sentence, as fill() writes it
-const NAMES = ["Angela", "Adrián", "Mr. Lock 'em up", "Angela und Adrián", "Adriáns Familie", "Adriáns Eltern"];
 
 export default function VerbCards({ done }) {
   const [cards, setCards] = useState(load);
@@ -31,7 +29,7 @@ export default function VerbCards({ done }) {
     </div>
   );
 
-  const face = c => { const line = cardLine(c.v, c.p, day); return { ...c, line, sentence: fill(line, c.v.forms[c.p]), de: line.de[c.p] }; };
+  const face = c => { const line = cardLine(c.v, c.p, day); return { ...c, front: cardFront(c.v, c.p), es: c.v.forms[c.p], example: fill(line, c.v.forms[c.p]), exampleDe: line.de[c.p] }; };
   const f = face(it), b = back ?? f, now = Date.now(), card = cards[it.key];
   const answer = rating => {
     const next = { ...cards, [it.key]: schedule(card, rating, now) };
@@ -44,26 +42,24 @@ export default function VerbCards({ done }) {
     setIt(nextVerb(next, now));
     setTimeout(() => setMood("idle"), 700);
   };
-  const [pre, post] = f.line.es.split("___");
 
   return (
-    <div className="screen ride-screen verbcards">
+    <div className="screen ride-screen">
       {head}
       <Duo angela={mood} size={64} />
-      <div className={`flip ${flipped ? "flipped" : ""}`} onClick={() => { if (!flipped) { setFlipped(true); setBack(f); speak(f.sentence); } }}>
+      <div className={`flip ${flipped ? "flipped" : ""}`} onClick={() => { if (!flipped) { setFlipped(true); setBack(f); speak(f.es); } }}>
         <div className="face front card">
-          <small>{f.v.id} · {f.v.de}</small>
-          <p className="vc-who"><b>{ALL[f.p]}</b> {NAMES[f.p]}</p>
-          <h2 className="vc-gap">{pre}<span className="blank">____</span>{post}</h2>
-          <p className="vc-de">{f.de}</p>
+          <small>Wie sagt man auf Spanisch…?</small>
+          <h1>{f.front.de}</h1>
+          {f.front.hint && <p className="pos">{f.front.hint}</p>}
           <Orn />
           <small>Tippen zum Umdrehen</small>
         </div>
         <div className="face back card">
-          <h2>{b.line.es.split("___").reduce((x, y) => <>{x}<span className="blank">{/^¿?$/.test(x) ? cap(b.v.forms[b.p]) : b.v.forms[b.p]}</span>{y}</>)} <Speak text={b.sentence} /></h2>
-          <p className="vc-de">{b.de}</p>
+          <h2>{b.es} <Speak text={b.es} /></h2>
           <Orn />
-          <table className="vc-table" aria-label={`${b.v.id}, Präsens`}>
+          <table className="vc-table">
+            <caption><b>{b.v.id}</b> · {b.v.de}</caption>
             <tbody>
               {ALL.map((who, p) => (
                 <tr key={who} className={p === b.p ? "on" : ""} onClick={e => { e.stopPropagation(); speak(b.v.forms[p]); }}>
@@ -72,6 +68,9 @@ export default function VerbCards({ done }) {
               ))}
             </tbody>
           </table>
+          <ul className="examples">
+            <li><Speak text={b.example} /><div><b>{b.example}</b><span>{b.exampleDe}</span></div></li>
+          </ul>
         </div>
       </div>
       {flipped && (

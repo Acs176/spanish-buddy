@@ -1,5 +1,6 @@
 // The verbs on the tile wall (Verbs.jsx), in teaching order; see unlocked(). Add the next one at the end and sync.py voices it.
 // forms: yo, tú, él/ella, nosotros, vosotros, ellos. The game plays PEOPLE; the verb cards (Verbkarten) all six.
+// formsDe: the same six in German, the front of the verb cards.
 // lines: ___ takes the form; de has one translation per person (ALL). A null skips the line for that person: yo and tú
 // lines have no gendered words (they fit both of them), él is Mr. Lock 'em up, nosotros is the two of them, vosotros and
 // ellos are Adrián's family.
@@ -21,6 +22,7 @@ const VERBS = [
   {
     id: "ser", de: "sein (was etwas ist)",
     forms: ["soy", "eres", "es", "somos", "sois", "son"],
+    formsDe: ["ich bin", "du bist", "er ist", "wir sind", "ihr seid", "sie sind"],
     lines: [
       { es: "___ muy importante.", de: ["Ich bin sehr wichtig.", "Du bist sehr wichtig.", "Er ist sehr wichtig.", null, null, null] },
       { es: "___ un quesito.", de: ["Ich bin ein Käsestückchen.", "Du bist ein Käsestückchen.", "Er ist ein Käsestückchen.", null, null, null] },
@@ -35,6 +37,7 @@ const VERBS = [
   {
     id: "estar", de: "sein (wie und wo)",
     forms: ["estoy", "estás", "está", "estamos", "estáis", "están"],
+    formsDe: ["ich bin", "du bist", "er ist", "wir sind", "ihr seid", "sie sind"],
     lines: [
       { es: "___ en la cocina.", de: ["Ich bin in der Küche.", "Du bist in der Küche.", "Er ist in der Küche.", "Wir sind in der Küche.", "Ihr seid in der Küche.", "Sie sind in der Küche."] },
       { es: "¿___ arriba o abajo?", de: ["Bin ich oben oder unten?", "Bist du oben oder unten?", "Ist er oben oder unten?", "Sind wir oben oder unten?", "Seid ihr oben oder unten?", "Sind sie oben oder unten?"] },
@@ -45,6 +48,7 @@ const VERBS = [
   {
     id: "tener", de: "haben",
     forms: ["tengo", "tienes", "tiene", "tenemos", "tenéis", "tienen"],
+    formsDe: ["ich habe", "du hast", "er hat", "wir haben", "ihr habt", "sie haben"],
     lines: [
       { es: "___ hambre.", de: ["Ich habe Hunger.", "Du hast Hunger.", "Er hat Hunger.", "Wir haben Hunger.", "Ihr habt Hunger.", "Sie haben Hunger."] },
       { es: "___ un quesito en la cocina.", de: ["Ich habe ein Käsestückchen in der Küche.", "Du hast ein Käsestückchen in der Küche.", "Er hat ein Käsestückchen in der Küche.", "Wir haben ein Käsestückchen in der Küche.", "Ihr habt ein Käsestückchen in der Küche.", "Sie haben ein Käsestückchen in der Küche."] },
@@ -55,6 +59,7 @@ const VERBS = [
   {
     id: "ir", de: "gehen, fahren",
     forms: ["voy", "vas", "va", "vamos", "vais", "van"],
+    formsDe: ["ich gehe", "du gehst", "er geht", "wir gehen", "ihr geht", "sie gehen"],
     lines: [
       { es: "___ a la cocina.", de: ["Ich gehe in die Küche.", "Du gehst in die Küche.", "Er geht in die Küche.", "Wir gehen in die Küche.", "Ihr geht in die Küche.", "Sie gehen in die Küche."] },
       { es: "Mañana ___ a Madrid.", de: ["Morgen fahre ich nach Madrid.", "Morgen fährst du nach Madrid.", "Morgen fährt er nach Madrid.", "Morgen fahren wir nach Madrid.", "Morgen fahrt ihr nach Madrid.", "Morgen fahren sie nach Madrid."] },
@@ -65,6 +70,7 @@ const VERBS = [
   {
     id: "querer", de: "wollen, mögen",
     forms: ["quiero", "quieres", "quiere", "queremos", "queréis", "quieren"],
+    formsDe: ["ich will", "du willst", "er will", "wir wollen", "ihr wollt", "sie wollen"],
     lines: [
       { es: "___ un quesito.", de: ["Ich will ein Käsestückchen.", "Du willst ein Käsestückchen.", "Er will ein Käsestückchen.", "Wir wollen ein Käsestückchen.", "Ihr wollt ein Käsestückchen.", "Sie wollen ein Käsestückchen."] },
       { es: "___ un beso.", de: ["Ich will einen Kuss.", "Du willst einen Kuss.", "Er will einen Kuss.", "Wir wollen einen Kuss.", null, null] },
@@ -75,6 +81,7 @@ const VERBS = [
   {
     id: "poder", de: "können",
     forms: ["puedo", "puedes", "puede", "podemos", "podéis", "pueden"],
+    formsDe: ["ich kann", "du kannst", "er kann", "wir können", "ihr könnt", "sie können"],
     lines: [
       { es: "Hoy ___ cocinar.", de: ["Heute kann ich kochen.", "Heute kannst du kochen.", "Heute kann er kochen.", "Heute können wir kochen.", "Heute könnt ihr kochen.", "Heute können sie kochen."] },
       { es: "¿___ venir mañana?", de: ["Kann ich morgen kommen?", "Kannst du morgen kommen?", "Kann er morgen kommen?", "Können wir morgen kommen?", "Könnt ihr morgen kommen?", "Können sie morgen kommen?"] },
@@ -85,6 +92,7 @@ const VERBS = [
   {
     id: "hacer", de: "machen",
     forms: ["hago", "haces", "hace", "hacemos", "hacéis", "hacen"],
+    formsDe: ["ich mache", "du machst", "er macht", "wir machen", "ihr macht", "sie machen"],
     lines: [
       { es: "Hoy ___ la cena.", de: ["Heute mache ich das Abendessen.", "Heute machst du das Abendessen.", "Heute macht er das Abendessen.", "Heute machen wir das Abendessen.", "Heute macht ihr das Abendessen.", "Heute machen sie das Abendessen."] },
       { es: "¿Qué ___ ahora?", de: ["Was mache ich jetzt?", "Was machst du jetzt?", "Was macht er jetzt?", "Was machen wir jetzt?", "Was macht ihr jetzt?", "Was machen sie jetzt?"] },
@@ -95,6 +103,7 @@ const VERBS = [
   {
     id: "saber", de: "wissen, können",
     forms: ["sé", "sabes", "sabe", "sabemos", "sabéis", "saben"],
+    formsDe: ["ich weiß", "du weißt", "er weiß", "wir wissen", "ihr wisst", "sie wissen"],
     lines: [
       { es: "No ___ nada.", de: ["Ich weiß nichts.", "Du weißt nichts.", "Er weiß nichts.", "Wir wissen nichts.", "Ihr wisst nichts.", "Sie wissen nichts."] },
       { es: "___ cocinar muy bien.", de: ["Ich kann sehr gut kochen.", "Du kannst sehr gut kochen.", "Er kann sehr gut kochen.", "Wir können sehr gut kochen.", "Ihr könnt sehr gut kochen.", "Sie können sehr gut kochen."] },
@@ -105,6 +114,7 @@ const VERBS = [
   {
     id: "decir", de: "sagen",
     forms: ["digo", "dices", "dice", "decimos", "decís", "dicen"],
+    formsDe: ["ich sage", "du sagst", "er sagt", "wir sagen", "ihr sagt", "sie sagen"],
     lines: [
       { es: "___ la verdad.", de: ["Ich sage die Wahrheit.", "Du sagst die Wahrheit.", "Er sagt die Wahrheit.", "Wir sagen die Wahrheit.", "Ihr sagt die Wahrheit.", "Sie sagen die Wahrheit."] },
       { es: "Siempre ___ que sí.", de: ["Ich sage immer ja.", "Du sagst immer ja.", "Er sagt immer ja.", "Wir sagen immer ja.", "Ihr sagt immer ja.", "Sie sagen immer ja."] },
@@ -115,6 +125,7 @@ const VERBS = [
   {
     id: "ver", de: "sehen",
     forms: ["veo", "ves", "ve", "vemos", "veis", "ven"],
+    formsDe: ["ich sehe", "du siehst", "er sieht", "wir sehen", "ihr seht", "sie sehen"],
     lines: [
       { es: "___ la cocina desde aquí.", de: ["Ich sehe die Küche von hier aus.", "Du siehst die Küche von hier aus.", "Er sieht die Küche von hier aus.", "Wir sehen die Küche von hier aus.", "Ihr seht die Küche von hier aus.", "Sie sehen die Küche von hier aus."] },
       { es: "Hoy ___ una película.", de: ["Heute schaue ich einen Film.", "Heute schaust du einen Film.", "Heute schaut er einen Film.", "Heute schauen wir einen Film.", "Heute schaut ihr einen Film.", "Heute schauen sie einen Film."] },
@@ -125,6 +136,7 @@ const VERBS = [
   {
     id: "venir", de: "kommen",
     forms: ["vengo", "vienes", "viene", "venimos", "venís", "vienen"],
+    formsDe: ["ich komme", "du kommst", "er kommt", "wir kommen", "ihr kommt", "sie kommen"],
     lines: [
       { es: "Mañana ___ a Madrid.", de: ["Morgen komme ich nach Madrid.", "Morgen kommst du nach Madrid.", "Morgen kommt er nach Madrid.", "Morgen kommen wir nach Madrid.", "Morgen kommt ihr nach Madrid.", "Morgen kommen sie nach Madrid."] },
       { es: "___ de la cocina.", de: ["Ich komme aus der Küche.", "Du kommst aus der Küche.", "Er kommt aus der Küche.", "Wir kommen aus der Küche.", "Ihr kommt aus der Küche.", "Sie kommen aus der Küche."] },
@@ -135,6 +147,7 @@ const VERBS = [
   {
     id: "dar", de: "geben",
     forms: ["doy", "das", "da", "damos", "dais", "dan"],
+    formsDe: ["ich gebe", "du gibst", "er gibt", "wir geben", "ihr gebt", "sie geben"],
     lines: [
       { es: "___ un besito.", de: ["Ich gebe ein Küsschen.", "Du gibst ein Küsschen.", "Er gibt ein Küsschen.", "Wir geben ein Küsschen.", "Ihr gebt ein Küsschen.", "Sie geben ein Küsschen."] },
       { es: "Mañana ___ una fiesta.", de: ["Morgen gebe ich eine Party.", "Morgen gibst du eine Party.", "Morgen gibt er eine Party.", "Morgen geben wir eine Party.", "Morgen gebt ihr eine Party.", "Morgen geben sie eine Party."] },
@@ -251,5 +264,7 @@ const vqueue = (cards, now, day) => {
 };
 export const verbsDue = (cards, now = Date.now(), day = today(now)) => size(vqueue(cards, now, day));
 export const nextVerb = (cards, now = Date.now(), day = today(now)) => first(vqueue(cards, now, day), cards, now);
-// the card's sentence: one of the form's lines, a different one on another day
+// the front of a card: the German form, and for ser and estar, both "sein", which of the two (the brackets in the verb's de)
+export const cardFront = (v, p) => ({ de: v.formsDe[p], hint: v.de.match(/\((.+)\)/)?.[1] });
+// the card's example sentence: one of the form's lines, a different one on another day
 export const cardLine = (v, p, day = today()) => { const ls = v.lines.filter(l => l.de[p]); return ls[(day + p) % ls.length]; };
