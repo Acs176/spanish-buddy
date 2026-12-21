@@ -66,34 +66,56 @@ export const stampDay = (d = new Date()) => `${d.getDate()} ${d.toLocaleDateStri
 const serial = (day = today()) => String((day * 7919) % 100000).padStart(5, "0");
 
 // t: trip(); pos: where the train is drawn (the flashcards keep it from rolling back); onClick: boards the train (home)
-export function Ticket({ route, t, pos = t.pos, wide, onClick }) {
+// wide: three leaves of paper with two creases between them, above and below the line
+// folded (wide only): the outer leaves are folded away behind the line, so the strip fits next to the close button
+export function Ticket({ route, t, pos = t.pos, wide, folded, onClick }) {
   const next = route[Math.min(4, Math.floor(pos * 4 + .001) + 1)];
   const [title, sub] = t.arrived ? ["¡Llegamos!", `Angekommen in ${route[4]}`]
     : t.left ? [`${t.left} ${t.left === 1 ? "Karte" : "Karten"}`, wide ? `nächster Halt: ${next}` : `heute, etwa ${minutes(t.left)} Min`]
     : ["Kein Zug heute", "Alles erledigt, ¡hasta mañana!"];
   const Tag = onClick ? "button" : "section";
+  const head = <span className="tk-head"><span>Billete · 2ª clase</span><time>{stampDay()}</time></span>;
+  const info = <span className="tk-info"><b>{title}</b><small>{sub}</small></span>;
   return (
-    <Tag className={`ticket ${wide ? "wide" : ""} ${t.arrived ? "arrived" : ""}`} onClick={onClick} disabled={onClick ? !t.left : undefined}
+    <Tag className={`ticket ${wide ? "wide" : ""} ${folded ? "folded" : ""} ${t.arrived ? "arrived" : ""}`} onClick={onClick} disabled={onClick ? !t.left : undefined}
       aria-label={`Tagesziel: ${title}, ${sub}${onClick && t.left ? ". Einsteigen" : ""}`}>
-      <span className="tk-paper">
-        <span className="tk-main">
-          <span className="tk-head"><span>Billete · 2ª clase</span><time>{stampDay()}</time></span>
-          {wide
-            ? <span className="tk-trip"><span><small>De</small><b>{route[0]}</b></span><span><small>A</small><b>{route[4]}</b></span></span>
-            : null}
-          <RouteLine pos={pos} route={route} />
-          {!wide && <span className="tk-ends"><span>{route[0]}</span><span>{route[4]}</span></span>}
-          <span className="tk-info"><b>{title}</b><small>{sub}</small></span>
-        </span>
-        {wide && (
-          <span className="tk-stub" aria-hidden="true">
-            <small>Tarjetas</small>
-            <b>{t.done}<i>/{t.total || GOAL}</i></b>
-            <i className="tk-code" />
-            <small>N.º {serial()}</small>
+      {!wide ? (
+        <span className="tk-paper">
+          <span className="tk-main">
+            {head}
+            <RouteLine pos={pos} route={route} />
+            <span className="tk-ends"><span>{route[0]}</span><span>{route[4]}</span></span>
+            {info}
           </span>
-        )}
-      </span>
+        </span>
+      ) : <>
+        <span className="tk-flap top">
+          <span className="tk-leaf">
+            <span className="tk-main">
+              {head}
+              <span className="tk-trip"><span><small>De</small><b>{route[0]}</b></span><span><small>A</small><b>{route[4]}</b></span></span>
+            </span>
+            <span className="tk-stub" aria-hidden="true"><small>Tarjetas</small></span>
+          </span>
+        </span>
+        <span className="tk-strip">
+          <span className="tk-leaf">
+            <span className="tk-main"><RouteLine pos={pos} route={route} /></span>
+            <span className="tk-stub" aria-hidden="true"><b key={t.done}>{t.done}<i>/{t.total || GOAL}</i></b></span>
+          </span>
+          {/* outside the paper, whose mask would cut it off: two puffs from the chimney, and a heart when the ticket folds */}
+          <span className="tk-steam" style={{ "--steam": pos }} aria-hidden="true">
+            <i /><i />
+            <svg viewBox="0 0 12 11" width="13" height="12"><path fill="currentColor" d="M6 10.5C2.5 8 .5 6 .5 3.6.5 1.9 1.8.7 3.3.7 4.5.7 5.5 1.4 6 2.4 6.5 1.4 7.5.7 8.7.7c1.5 0 2.8 1.2 2.8 2.9C11.5 6 9.5 8 6 10.5Z" /></svg>
+          </span>
+        </span>
+        <span className="tk-flap foot">
+          <span className="tk-leaf">
+            <span className="tk-main">{info}</span>
+            <span className="tk-stub" aria-hidden="true"><i className="tk-code" /><small>N.º {serial()}</small></span>
+          </span>
+        </span>
+      </>}
       {t.arrived && <span className="tk-punch" aria-hidden="true">Llegado<small>{stampDay()}</small></span>}
     </Tag>
   );

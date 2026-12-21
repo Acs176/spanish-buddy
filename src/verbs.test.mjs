@@ -1,7 +1,7 @@
 // run: node src/verbs.test.mjs
 import assert from "node:assert/strict";
 import { schedule } from "./srs.js";
-import VERBS, { ALL, nextVerb, cardFront, cardExamples, cardKey, PEOPLE, PETALS, RIVAL, active, daily, SLOTS, key, fill, paint, petals, states, finished, waiting, fire, unlocked, toNext, leftToday, makeRound, verbTexts, verbWords } from "./verbs.js";
+import VERBS, { ALL, nextVerb, verbsWaiting, cardFront, cardExamples, cardKey, PEOPLE, PETALS, RIVAL, active, daily, SLOTS, key, fill, paint, petals, states, finished, waiting, fire, unlocked, toNext, leftToday, makeRound, verbTexts, verbWords } from "./verbs.js";
 
 // the data: six forms, and every line has one gap and a translation per person
 for (const v of VERBS) {
@@ -175,6 +175,14 @@ console.log("verbs ok");
   const old = Object.fromEntries(ALL.map((_, p) => ["ser:" + p, { st: "review", ivl: 8, ease: 2.5, lapses: 0, due: p ? day : day + 8, seen: day - 9, last: day - 1 }]));
   assert.deepEqual(round(old, now, day).order, [...ids.slice(1), "ser"]); // the new ones first, ser isn't due yet
   assert.equal(round(old, now, day + 8).order[0], "ser");
+  // the red dot: there from the start, gone for the day with the first card, back the next day while a verb is new or due
+  assert.equal(verbsWaiting({}, day), true);
+  const first = { "ser:0": schedule(undefined, 3, now, day) };
+  assert.equal(verbsWaiting(first, day), false);
+  assert.equal(verbsWaiting(first, day + 1), true);
+  const rest = Object.fromEntries(VERBS.map(v => [cardKey(v), { st: "review", ivl: 8, ease: 2.5, lapses: 0, due: day + 8, seen: day - 9, last: day - 1 }]));
+  assert.equal(verbsWaiting(rest, day), false); // nothing due: no dot
+  assert.equal(verbsWaiting(rest, day + 8), true);
   // no two cards ask the same thing: "sein" says whether it is ser or estar
   assert.deepEqual(cardFront(VERBS[0]), { de: "sein", hint: "was etwas ist" });
   assert.deepEqual(cardFront(VERBS.find(v => v.id === "ir")), { de: "gehen, fahren", hint: undefined });

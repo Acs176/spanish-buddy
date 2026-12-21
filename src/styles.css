@@ -129,11 +129,6 @@ button.ticket:active:not(:disabled) { transform: translateY(2px) rotate(-.4deg);
     radial-gradient(circle at 100% var(--cut), #0000 6px, #000 6.5px) right / 51% 100% no-repeat;
   mask: radial-gradient(circle at 0 var(--cut), #0000 6px, #000 6.5px) left / 51% 100% no-repeat,
     radial-gradient(circle at 100% var(--cut), #0000 6px, #000 6.5px) right / 51% 100% no-repeat; }
-.wide .tk-paper {
-  -webkit-mask: radial-gradient(circle at calc(100% - 84px) 0, #0000 7px, #000 7.5px) top / 100% 51% no-repeat,
-    radial-gradient(circle at calc(100% - 84px) 100%, #0000 7px, #000 7.5px) bottom / 100% 51% no-repeat;
-  mask: radial-gradient(circle at calc(100% - 84px) 0, #0000 7px, #000 7.5px) top / 100% 51% no-repeat,
-    radial-gradient(circle at calc(100% - 84px) 100%, #0000 7px, #000 7.5px) bottom / 100% 51% no-repeat; }
 .tk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
 .tk-head { display: flex; justify-content: space-between; gap: 8px; margin: 0 -12px; padding: 12px 12px 6px; border-bottom: 1.5px dashed rgba(27, 47, 94, .3);
   color: var(--band); font: 800 10.5px/12px "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", sans-serif; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
@@ -148,11 +143,11 @@ button.ticket:active:not(:disabled) { transform: translateY(2px) rotate(-.4deg);
   font: 700 11px "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 .tk-info b { display: block; font: 700 23px/1.1 ui-serif, "New York", "Iowan Old Style", Georgia, serif; }
 .tk-info small { display: block; margin-top: 2px; color: var(--muted); font: italic 14px/1.25 ui-serif, "New York", Georgia, serif; }
-.tk-stub { width: 84px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 16px 6px 10px;
+.tk-stub { width: var(--stub); flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
   border-left: 2px dashed rgba(27, 47, 94, .3); text-align: center; }
 .tk-stub b { font: 700 30px/1 ui-serif, "New York", Georgia, serif; }
 .tk-stub b i { font-size: 15px; font-style: normal; color: var(--muted); }
-.tk-stub small:last-child { color: var(--print); font: 700 10px ui-monospace, "Cascadia Mono", "Courier New", monospace; letter-spacing: .04em; }
+.tk-code + small { color: var(--print); font: 700 10px ui-monospace, "Cascadia Mono", "Courier New", monospace; letter-spacing: .04em; }
 .tk-code { display: block; width: 62px; height: 24px; opacity: .85;
   background: linear-gradient(90deg, var(--print) 0 2px, transparent 2px 3px, var(--print) 3px 4px, transparent 4px 6px, var(--print) 6px 9px, transparent 9px 10px,
     var(--print) 10px 11px, transparent 11px 14px, var(--print) 14px 16px, transparent 16px 17px) 0 0 / 17px 100% repeat-x; }
@@ -173,6 +168,80 @@ button.ticket:active:not(:disabled) { transform: translateY(2px) rotate(-.4deg);
 .route.moving .route-train { animation: chug .16s ease-in-out infinite alternate; }
 @keyframes chug { to { transform: translateY(-1.5px); } }
 @media (prefers-reduced-motion: reduce) { .route-train { transition: none; } .route.moving .route-train, .tk-punch { animation: none; } }
+/* above the flashcards the ticket is three leaves of paper, and it folds up when a card turns (RidePanel in App.jsx): the
+   foot folds away behind the line, then the top, and the strip that is left is tucked in next to the close button (38px, and
+   the screen's 14px gap). The train crouches, hops and lets out two puffs and a heart. With the next card it all opens again.
+   --turn is how far a leaf is folded; the room it takes up is what is seen of it at that angle, from 420px away, so the
+   leaves stay joined at the creases */
+@property --turn { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --stub { syntax: "<length>"; inherits: true; initial-value: 84px; }
+@property --notch { syntax: "<length>"; inherits: true; initial-value: -1px; }
+@property --steam { syntax: "<number>"; inherits: false; initial-value: 0; }
+.ticket.wide { --slide: .42s cubic-bezier(.4, .1, .3, 1); --aside: .26s .16s ease-out;
+  transition: margin var(--slide), margin-left var(--aside), --stub var(--slide), --notch var(--slide); animation: tk-open .5s ease-out; }
+.wide > .tk-flap, .wide > .tk-strip { position: relative; display: block; }
+.tk-flap { height: calc(var(--h) * 1px * cos(var(--turn)) * 420 / (420 + var(--h) * sin(var(--turn)))); transition: --turn .42s .16s cubic-bezier(.3, 1.35, .5, 1); }
+.tk-flap.top { --h: 76; }
+.tk-flap.foot { --h: 61; transition-delay: .34s; }
+.tk-leaf { position: relative; display: flex; overflow: hidden;
+  background: repeating-linear-gradient(135deg, rgba(47, 79, 157, .05) 0 1px, transparent 1px 6px), var(--paper); }
+.tk-flap .tk-leaf { position: absolute; left: 0; right: 0; height: calc(var(--h) * 1px); }
+.top .tk-leaf { bottom: 0; border-radius: 7px 7px 0 0; transform-origin: 50% 100%; transform: perspective(420px) rotateX(var(--turn));
+  background: linear-gradient(var(--band), var(--band)) top / 100% 5px no-repeat, repeating-linear-gradient(90deg, var(--band) 0 1px, transparent 1px 3px) 0 6px / 100% 2px no-repeat,
+    repeating-linear-gradient(135deg, rgba(47, 79, 157, .05) 0 1px, transparent 1px 6px), var(--paper);
+  -webkit-mask: radial-gradient(circle at calc(100% - var(--stub)) 0, #0000 7px, #000 7.5px); mask: radial-gradient(circle at calc(100% - var(--stub)) 0, #0000 7px, #000 7.5px); }
+.foot .tk-leaf { top: 0; border-radius: 0 0 7px 7px; transform-origin: 50% 0; transform: perspective(420px) rotateX(calc(-1 * var(--turn)));
+  background: repeating-linear-gradient(135deg, rgba(47, 79, 157, .05) 0 1px, transparent 1px 6px), radial-gradient(120% 160% at 90% 115%, rgba(224, 176, 80, .18), transparent 60%), var(--paper);
+  -webkit-mask: radial-gradient(circle at calc(100% - var(--stub)) 100%, #0000 7px, #000 7.5px); mask: radial-gradient(circle at calc(100% - var(--stub)) 100%, #0000 7px, #000 7.5px); }
+/* a leaf gets darker as it turns away, most of all at its far edge; flat, only the crease is left */
+.tk-flap .tk-leaf::after { content: ""; position: absolute; inset: 0; opacity: calc(sin(var(--turn)) * .55); background: linear-gradient(var(--far), rgba(122, 88, 48, .95), rgba(122, 88, 48, .3)); }
+.tk-flap.top { --far: to bottom; }
+.tk-flap.foot { --far: to top; }
+.tk-strip .tk-leaf { padding: 4px 0; box-shadow: inset 0 1px rgba(27, 47, 94, .09), inset 0 -1px rgba(27, 47, 94, .09); transition: padding var(--slide), border-radius var(--slide);
+  -webkit-mask: radial-gradient(circle at calc(100% - var(--stub)) 0, #0000 var(--notch), #000 calc(var(--notch) + .5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - var(--stub)) 100%, #0000 var(--notch), #000 calc(var(--notch) + .5px)) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle at calc(100% - var(--stub)) 0, #0000 var(--notch), #000 calc(var(--notch) + .5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - var(--stub)) 100%, #0000 var(--notch), #000 calc(var(--notch) + .5px)) bottom / 100% 51% no-repeat; }
+/* the strip's own band, once the one on the top leaf is out of sight */
+.tk-strip .tk-leaf::before { content: ""; position: absolute; inset: 0 0 auto; height: 8px; transform: translateY(-8px); transition: transform .2s;
+  background: linear-gradient(var(--band), var(--band)) top / 100% 5px no-repeat, repeating-linear-gradient(90deg, var(--band) 0 1px, transparent 1px 3px) 0 6px / 100% 2px no-repeat; }
+.wide .tk-main { padding-block: 0; }
+.wide .tk-stub { padding-inline: 4px; margin-block: -4px; }
+.top .tk-stub { justify-content: flex-end; padding-bottom: 4px; }
+.foot .tk-main, .foot .tk-stub { justify-content: flex-start; padding-top: 4px; }
+.tk-strip .tk-stub b { animation: tk-count .6s .1s backwards; transition: font-size var(--slide); }
+.wide.folded { --stub: 62px; --notch: 7px; --slide: .42s .42s cubic-bezier(.4, .1, .3, 1); --aside: .24s .36s ease-out; margin: -52px 0 0 54px; animation: tk-tuck .6s .5s ease-out; }
+.folded .tk-flap { --turn: 90deg; transition: --turn .36s .14s cubic-bezier(.45, .05, .55, 1); }
+.folded .tk-flap.foot { transition-delay: 0s; }
+.folded .tk-strip .tk-leaf { padding: 9px 0 3px; border-radius: 7px; }
+.folded .tk-strip .tk-leaf::before { transform: none; transition-delay: .42s; }
+.folded .tk-stub b { font-size: 20px; padding-top: 4px; }
+.folded .tk-stub b i { font-size: 13px; }
+.wide .tk-punch { transition: opacity .2s; }
+.folded .tk-punch { opacity: 0; }
+.wide .route-train { transform-origin: 50% 90%; }
+.folded .route-train { animation: hop .85s .5s ease-in-out; }
+/* at the chimney: 12px padding + 2px margin of the line, the train's place on it (as .route-train), 24px into the train.
+   --steam is what moves, not left: that also depends on --stub, and would lag behind the train while the ticket folds */
+.tk-steam { position: absolute; bottom: 32px; left: calc(38px + var(--steam) * (100% - var(--stub) - 62px)); width: 0; height: 0; pointer-events: none;
+  transition: --steam .9s cubic-bezier(.3, .1, .2, 1); }
+.tk-steam > * { position: absolute; left: -5px; bottom: 0; opacity: 0; }
+.tk-steam i { width: 10px; height: 10px; border-radius: 50%; background: #aab3cc; animation: tk-puff .9s .1s ease-out; }
+.tk-steam i + i { width: 8px; height: 8px; animation-delay: .32s; }
+.tk-steam svg { left: -6px; color: var(--red); }
+.folded .tk-steam i { animation-name: tk-toot; animation-delay: .8s; }
+.folded .tk-steam i + i { animation-delay: .96s; }
+.folded .tk-steam svg { animation: tk-heart 1.3s 1.1s ease-out; }
+@keyframes tk-tuck { 45% { transform: rotate(-1.6deg); } 68% { transform: rotate(.9deg) translateY(1px); } 86% { transform: rotate(-.3deg); } }
+@keyframes tk-open { 35% { transform: rotate(.8deg); } 65% { transform: rotate(-.5deg); } }
+@keyframes tk-count { from { transform: scale(.7); } 50% { transform: scale(1.18) rotate(-4deg); } 75% { transform: scale(.97) rotate(1deg); } }
+@keyframes hop { 18% { transform: scale(1.12, .8); } 42% { transform: translateY(-10px) rotate(-9deg) scale(.96, 1.06); } 62% { transform: scale(1.12, .84); }
+  78% { transform: translateY(-2.5px) rotate(2deg) scale(.98, 1.04); } 90% { transform: scale(1.03, .96); } }
+@keyframes tk-puff { from { opacity: .8; transform: scale(.4); } to { opacity: 0; transform: translate(-16px, -16px) scale(1.7); } }
+@keyframes tk-toot { from { opacity: .8; transform: scale(.4); } to { opacity: 0; transform: translate(-13px, -20px) scale(1.6); } }
+@keyframes tk-heart { from { opacity: 0; transform: scale(.2); } 22% { opacity: 1; transform: translate(2px, -7px) scale(1.15) rotate(-10deg); }
+  45% { opacity: 1; transform: translate(-1px, -12px) rotate(8deg); } 70% { opacity: .9; transform: translate(3px, -17px) rotate(-6deg); } to { opacity: 0; transform: translate(0, -24px) scale(.85); } }
+@media (prefers-reduced-motion: reduce) { .ticket.wide, .ticket.wide *, .tk-leaf::before, .folded .route-train { transition: none !important; animation: none !important; } }
 /* the card screen fits the phone with the ticket above: the card gives up height, its faces scroll */
 .ride-screen { height: 100dvh; min-height: 0; }
 .ride-screen .flip { min-height: 200px; }
@@ -347,14 +416,21 @@ button.ticket:active:not(:disabled) { transform: translateY(2px) rotate(-.4deg);
 
 /* flashcard flip */
 .flip { position: relative; perspective: 1000px; min-height: 380px; flex: 1; }
-.face { position: absolute; inset: 0; backface-visibility: hidden; transition: transform .5s; overflow: auto; }
-.front { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+/* the side facing away is also made invisible, as the card stands on edge (.16s into the turn): backface-visibility alone
+   lets the masked, scrolling content inside it show through, mirrored */
+.face { position: absolute; inset: 0; backface-visibility: hidden; transition: transform .5s, visibility 0s .16s; }
+/* the content scrolls inside the gold line (.card::before), which stays where it is */
+.scroll { position: absolute; inset: 7px; padding: 13px; border-radius: 13px; overflow: hidden auto; overscroll-behavior: contain;
+  /* no scrollbar: the text fades out at the edges instead, over the padding, so nothing is faded at either end */
+  scrollbar-width: none; --fade: linear-gradient(transparent, #000 13px calc(100% - 13px), transparent); -webkit-mask: var(--fade); mask: var(--fade); }
+.scroll::-webkit-scrollbar { display: none; }
+.front .scroll { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 4px; text-align: center; }
 .front h1 { font: 700 44px/1.05 ui-serif, "New York", "Iowan Old Style", Georgia, serif; letter-spacing: -.01em; text-align: center; overflow-wrap: anywhere; }
 .front small { color: var(--muted); font: italic 16px ui-serif, "New York", "Iowan Old Style", Georgia, serif; }
-.back { transform: rotateY(180deg); }
+.back { transform: rotateY(180deg); visibility: hidden; }
 .back h2 { font: 700 32px/1.1 ui-serif, "New York", "Iowan Old Style", Georgia, serif; text-align: center; }
-.flipped .front { transform: rotateY(-180deg); }
-.flipped .back { transform: rotateY(0); }
+.flipped .front { transform: rotateY(-180deg); visibility: hidden; }
+.flipped .back { transform: rotateY(0); visibility: visible; }
 
 /* practice */
 .question { text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }

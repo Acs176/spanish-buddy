@@ -3,7 +3,7 @@ import Mascot from "./Adrian.jsx";
 import Angela from "./Angela.jsx";
 import Postcards, { hasUnread } from "./Postcards.jsx";
 import Verbs, { kilnReady, verbCount } from "./Verbs.jsx";
-import VerbCards from "./VerbCards.jsx";
+import VerbCards, { verbCardsWaiting } from "./VerbCards.jsx";
 import Stories, { storyNew } from "./Story.jsx";
 import Anden, { paperNew, PaperFront } from "./Anden.jsx";
 import Posesivos from "./Posesivos.jsx";
@@ -380,7 +380,7 @@ export function Home({ words, progress, go, stories, papers, calm, read }) {
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
             <span>{label}</span>
             {n > 0 && <i>{n}</i>}
-            {id === "games" && Object.values(fresh).some(Boolean) && <i className="dot" />}
+            {(id === "games" ? Object.values(fresh).some(Boolean) : id === "verbcards" && verbCardsWaiting()) && <i className="dot" />}
           </button>
         ))}
       </nav>
@@ -421,13 +421,19 @@ export const Top = ({ done, progress, children }) => (
 );
 
 // ---------- flashcards ----------
+// one side of a flashcard. The content scrolls inside the frame, so the frame stays put; id: a new card starts at the top
+export const Face = ({ side, id, children }) => (
+  <div className={`face ${side} card`}><div key={id} className="scroll">{children}</div></div>
+);
+
 // today's ticket above the cards (Ticket.jsx): its train moves on with every card that counts towards the goal.
 // all: her whole deck, so a topic's round shows the same train as "Alles mischen".
-function RidePanel({ all, cards }) {
+// folded: while she reads the back of a card the ticket folds into the strip next to the close button, to leave it the room
+function RidePanel({ all, cards, folded }) {
   const t = trip(all, cards);
   const most = useRef(0);
   most.current = Math.max(most.current, t.arrived ? 1 : t.pos); // within a round the train never rolls back
-  return <Ticket route={routeFor()} t={t} pos={most.current} wide />;
+  return <Ticket route={routeFor()} t={t} pos={most.current} wide folded={folded} />;
 }
 
 // The ride goes in two legs (Lagen, srs.js lageNext): a leg is over when every card in it is back on another day, so a
@@ -452,7 +458,7 @@ function Flashcards({ words, all, progress, review, done, arrive }) {
     done();
   };
   // the same place in both layouts below, so the train keeps going when the last card is done
-  const head = <><Top done={done} /><RidePanel all={all ?? words} cards={progress} /></>;
+  const head = <><Top done={done} /><RidePanel all={all ?? words} cards={progress} folded={flipped} /></>;
 
   if (phase === "halt") return <Halt route={route} log={log} left={trip(all ?? words, progress).left}
     go={() => { setIt(pickNext(words, progress)); setPhase("ride"); }} leave={() => setPhase("report")} />;
@@ -495,7 +501,7 @@ function Flashcards({ words, all, progress, review, done, arrive }) {
       {head}
       <Duo angela={mood} size={64} />
       <div className={`flip ${flipped ? "flipped" : ""}`} onClick={() => { setFlipped(true); setBack(w); if (!flipped) speak(w.es); }}>
-        <div className="face front card">
+        <Face side="front" id={it.key}>
           {it.dir === "prod" ? <>
             <small>Wie sagt man auf Spanisch…?</small>
             <h1 className="german">{w.de}</h1>
@@ -503,15 +509,15 @@ function Flashcards({ words, all, progress, review, done, arrive }) {
           </> : <h1>{w.es}</h1>}
           <Orn />
           <small>Tippen zum Umdrehen</small>
-        </div>
-        <div className="face back card">
+        </Face>
+        <Face side="back" id={b.id}>
           <h2>{b.es} <Speak text={b.es} /></h2>
           <Orn />
           <Entry w={b} />
           <ul className="examples">
             {b.examples.map(e => <li key={e.es}><Speak text={e.es} /><div><b>{e.es}</b><span>{e.de}</span></div></li>)}
           </ul>
-        </div>
+        </Face>
       </div>
       {flipped && (
         <div className="row grades">

@@ -241,12 +241,17 @@ export const verbTexts = () => VERBS.flatMap(v => [
 
 // ---------- Verbkarten ----------
 // Every verb as one flashcard with its whole present on the back, a deck of its own (VerbCards.jsx), apart from the words.
-// All of them are open from the first day, to go through whenever she likes: nothing is ever due, and the app never says
-// how many are left. The cards are still scheduled like the words (srs.js), but that only decides which verb comes first.
+// All of them are open from the first day, to go through whenever she likes, and the app never says how many are left.
+// The cards are still scheduled like the words (srs.js), but that only decides which verb comes first, and the red dot.
 // cards: { "tener:0": card }, the same card shape as the words. Until December 2026 every form had its own card
 // ("tener:0" to "tener:5"): the first one carries on as the verb's, the others stay stored and unused.
 export const cardKey = v => key(v, 0);
 const deck = VERBS.map(v => ({ key: cardKey(v), v }));
+// the red dot on Verben: a verb is new or due again, and she hasn't practised any today. One card is enough to clear it.
+export const verbsWaiting = (cards, day = today()) => {
+  const mine = deck.map(i => cards[i.key]);
+  return !mine.some(c => c?.last === day) && mine.some(c => !c || c.st === "learn" || c.due <= day);
+};
 // the next verb of a round, null once all have passed (passed: their keys). What she is still learning comes first, then
 // what is due, new verbs in the wall's order, the ones she knows, and last the one she just missed.
 export const nextVerb = (cards, passed = [], now = Date.now(), day = today(now)) => {

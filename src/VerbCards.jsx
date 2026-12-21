@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
-import { Duo, Orn, Speak, Top, speak } from "./App.jsx";
-import { ALL, cardExamples, cardFront, nextVerb } from "./verbs.js";
+import { Duo, Face, Orn, Speak, Top, speak } from "./App.jsx";
+import { ALL, cardExamples, cardFront, nextVerb, verbsWaiting } from "./verbs.js";
 import { schedule, today } from "./srs.js";
 import { play } from "./sound.js";
 import { get, logVerbAnswer, set } from "./store.js";
 
 // Verbkarten: every verb as one flashcard (verbs.js), apart from the word cards. An offer, not a task: all verbs are there
-// at any time, and nothing on the screen counts what is left (no badge, no bar, no days under the buttons).
+// at any time, and nothing on the screen counts what is left (a dot on the tab, no number; no bar, no days under the buttons).
 // German to Spanish only, she has to recall the forms. Front: "haben". Back: "tener", its whole present, and small below it an example for each form.
 const load = () => get("verbCards", {});
+export const verbCardsWaiting = () => verbsWaiting(load());
 
 export default function VerbCards({ done }) {
   const [cards, setCards] = useState(load);
@@ -48,14 +49,14 @@ export default function VerbCards({ done }) {
       <Top done={done} />
       <Duo angela={mood} size={64} />
       <div className={`flip ${flipped ? "flipped" : ""}`} onClick={() => { if (!flipped) { setFlipped(true); setBack(f); speak(f.v.id); } }}>
-        <div className="face front card">
+        <Face side="front" id={f.key}>
           <small>Kannst du alle Formen auf Spanisch?</small>
           <h1>{f.front.de}</h1>
           {f.front.hint && <p className="pos">{f.front.hint}</p>}
           <Orn />
           <small>Tippen zum Umdrehen</small>
-        </div>
-        <div className="face back card">
+        </Face>
+        <Face side="back" id={b.key}>
           <h2>{b.v.id} <Speak text={b.v.id} /></h2>
           <Orn />
           <table className="vc-table">
@@ -71,7 +72,7 @@ export default function VerbCards({ done }) {
           <ul className="examples vc-examples">
             {b.examples.map(e => <li key={e.es}><Speak text={e.es} /><div><b>{e.es}</b><span>{e.de}</span></div></li>)}
           </ul>
-        </div>
+        </Face>
       </div>
       {flipped && (
         <div className="row grades">
