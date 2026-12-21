@@ -172,13 +172,19 @@ CREATE TABLE IF NOT EXISTS verb_forms (           -- ¿Quién? petals, see paint
   n INTEGER NOT NULL, fired INTEGER NOT NULL, day INTEGER NOT NULL,
   updated INTEGER NOT NULL,
   PRIMARY KEY (verb, person));
-CREATE TABLE IF NOT EXISTS verb_cards (           -- Verbkarten: every verb form as a flashcard, scheduled like cards
+CREATE TABLE IF NOT EXISTS verb_cards (           -- Verbkarten: a flashcard per verb (person 0; 1 to 5 are from when each form had one)
   verb TEXT NOT NULL, person INTEGER NOT NULL CHECK (person BETWEEN 0 AND 5),
   st TEXT NOT NULL CHECK (st IN ('learn', 'review')),
   step INTEGER, ivl REAL, ease REAL NOT NULL, due REAL NOT NULL,
   lapses INTEGER NOT NULL DEFAULT 0, seen INTEGER, last INTEGER,
   updated INTEGER NOT NULL,
   PRIMARY KEY (verb, person));
+CREATE TABLE IF NOT EXISTS verb_answers (         -- every answer on a verb card, append-only, like answers (its word_id is for words)
+  id TEXT PRIMARY KEY,                            -- made on the phone, so a resend is ignored
+  at INTEGER NOT NULL,
+  verb TEXT NOT NULL,
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 4));   -- Nochmal, Schwer, Gut, Leicht
+CREATE INDEX IF NOT EXISTS verb_answers_verb ON verb_answers (verb, at);
 CREATE TABLE IF NOT EXISTS milestones (           -- azulejo patterns unveiled (Mosaic.jsx), by words learned
   words INTEGER PRIMARY KEY, unveiled_on TEXT NOT NULL, updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS diary (                -- the train passport (Passport.jsx): one stamp per day the train arrived
@@ -554,6 +560,9 @@ def apply_op(con, op):
         con.execute("INSERT INTO answers (id, at, word_id, mode, dir, rating, kind, correct) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
                     (str(v["id"]), at, v["word"], mode, v.get("dir"), v.get("rating"), v.get("kind"),
                      None if v.get("correct") is None else int(bool(v["correct"]))))
+    elif k == "verbAnswer":
+        con.execute("INSERT INTO verb_answers (id, at, verb, rating) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
+                    (str(v["id"]), at, str(v["verb"]), num(v.get("rating"), False)))
     elif k == "word":  # a word typed in the app, maybe offline days ago: into the inbox, Claude does the rest
         text, day = str(v.get("text", "")).strip()[:4000], str(v.get("day", ""))
         if not text:

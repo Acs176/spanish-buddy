@@ -39,6 +39,7 @@ export function set(key, value) {
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 // one answer, for her history on the server (only there: the app itself never reads it back)
 export const logAnswer = a => queue([{ k: "answer", v: { id: uid(), ...a }, at: Date.now() }]);
+export const logVerbAnswer = a => queue([{ k: "verbAnswer", v: { id: uid(), ...a }, at: Date.now() }]); // the same for a verb card
 // a word typed in the app (hers or Adrián's): same outbox, so it waits for the internet like everything else.
 // day: her local day; like a WhatsApp word, it is the word of the day after.
 export const addWord = (text, day) => queue([{ k: "word", v: { id: uid(), text: text.trim(), day }, at: Date.now() }]);

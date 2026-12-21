@@ -90,6 +90,7 @@ ops = [
     {"k": "sound", "v": "off", "at": 0}, {"k": "mosaic", "v": "1", "at": 0}, {"k": "storySeen", "v": "2026-11-01", "at": 0},
     {"k": "answer", "v": {"id": "a1", "word": "hoy", "mode": "cards", "dir": "r", "rating": 3}, "at": 5},
     {"k": "answer", "v": {"id": "a2", "word": "hoy", "mode": "practice", "kind": "write", "correct": False}, "at": 6},
+    {"k": "verbAnswer", "v": {"id": "v1", "verb": "tener", "rating": 1}, "at": 7},
     # these can never apply and must not block the queue
     {"k": "cards", "id": "ghost", "v": card, "at": 1},                                   # no such word
     {"k": "answer", "v": {"id": "a3", "word": "hoy", "mode": "cards"}, "at": 7},         # no rating
@@ -97,9 +98,11 @@ ops = [
     {"k": "nope", "v": 1, "at": 1}, {"k": "misses", "id": "hoy", "v": "2", "at": 1},
     {"k": "verbCards", "id": "tener:4", "v": {**card, "st": "lost"}, "at": 9},          # bad state
     {"k": "diary", "id": "20793", "v": {"cards": 15}, "at": 1},                          # no route
+    {"k": "verbAnswer", "v": {"id": "v2", "verb": "tener", "rating": 5}, "at": 8},      # no such rating
+    {"k": "verbAnswer", "v": {"id": "v3", "verb": "tener"}, "at": 8}, {"k": "verbAnswer", "v": {"id": "v4", "rating": 3}, "at": 8},
 ]
 s, r, _ = call("POST", "/api/sync", {"ops": ops})
-assert s == 200 and [x["i"] for x in r["rejected"]] == [16, 17, 18, 19, 20, 21, 22] and r["applied"] == 16, r
+assert s == 200 and [x["i"] for x in r["rejected"]] == list(range(17, 27)) and r["applied"] == 17, r
 s, p, _ = call("GET", "/api/progress")
 assert p["empty"] is False and p["cards"]["hoy"] == card and p["cards"]["hoy:p"]["due"] == 1.7e12 and "ivl" not in p["cards"]["hoy:p"]
 assert p["misses"] == {"hoy": 2} and p["verbs"] == {"ser:0": {"n": 3, "day": 20390, "fired": 3}} and p["mosaicDates"] == {"10": "2026-11-02"}
@@ -112,12 +115,13 @@ assert p["diary"] == {"20792": {"from": "Bilbao", "to": "Barcelona", "cards": 15
 newer = {**card, "ivl": 10, "due": 20406}
 call("POST", "/api/sync", {"ops": [{"k": "cards", "id": "hoy", "v": newer, "at": 100}, {"k": "misses", "id": "hoy", "v": 0, "at": 100}]})
 call("POST", "/api/sync", {"ops": [{"k": "cards", "id": "hoy", "v": card, "at": 50}, {"k": "misses", "id": "hoy", "v": 4, "at": 0}]})
-call("POST", "/api/sync", {"ops": ops[12:14]})
+call("POST", "/api/sync", {"ops": ops[12:17]})
 p = call("GET", "/api/progress")[1]
 assert p["cards"]["hoy"] == newer and p["misses"] == {"hoy": 0}, p
 with server.db() as con:
     assert con.execute("SELECT count(*) FROM answers").fetchone()[0] == 2
     assert con.execute("SELECT correct FROM answers WHERE id = 'a2'").fetchone()[0] == 0
+    assert [tuple(r) for r in con.execute("SELECT * FROM verb_answers")] == [("v1", 7, "tener", 1)]
 assert call("POST", "/api/sync", {"ops": "x"})[0] == 400
 
 # words: the form, WhatsApp (deduplicated by message id), and a word already there skips Claude

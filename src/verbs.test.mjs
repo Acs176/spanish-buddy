@@ -1,7 +1,7 @@
 // run: node src/verbs.test.mjs
 import assert from "node:assert/strict";
 import { schedule } from "./srs.js";
-import VERBS, { ALL, VGOAL, VNEW, verbsDue, nextVerb, cardFront, cardLine, PEOPLE, PETALS, RIVAL, active, daily, SLOTS, key, fill, paint, petals, states, finished, waiting, fire, unlocked, toNext, leftToday, makeRound, verbTexts, verbWords } from "./verbs.js";
+import VERBS, { ALL, nextVerb, cardFront, cardExamples, cardKey, PEOPLE, PETALS, RIVAL, active, daily, SLOTS, key, fill, paint, petals, states, finished, waiting, fire, unlocked, toNext, leftToday, makeRound, verbTexts, verbWords } from "./verbs.js";
 
 // the data: six forms, and every line has one gap and a translation per person
 for (const v of VERBS) {
@@ -112,9 +112,12 @@ const fired = { n: 3, day: 1, fired: 3 }, graduated = { st: "review", ivl: 1, ea
 assert.equal(verbWords({}), 0);
 assert.equal(verbWords({ "ser:0": fired, "ser:1": { n: 3, day: 1, fired: 2 } }), 1);
 assert.equal(verbWords({ "ser:0": fired, "ser:1": fired }), 3);
-// or by its verb card, once: soy both ways is still 1; a lapsed card doesn't count; all six cards bring the infinitive
-assert.equal(verbWords({ "ser:0": fired }, { "ser:0": graduated, "ser:4": graduated, "ser:5": lapsed }), 2);
+// or by its verb card, once: six forms and the infinitive, also with soy fired; a lapsed card doesn't count
+assert.equal(verbWords({ "ser:0": fired }, { "ser:0": graduated }), 7);
+assert.equal(verbWords({ "ser:0": fired }, { "ser:0": lapsed }), 1);
+// the old cards per form: all six graduated is still 7, the ones after the first count nothing by themselves
 assert.equal(verbWords({}, Object.fromEntries(ALL.map((_, p) => ["tener:" + p, graduated]))), 7);
+assert.equal(verbWords({}, { "tener:4": graduated }), 0);
 
 // everything spoken in the game has a text to voice
 const texts = verbTexts();
@@ -140,32 +143,51 @@ for (const q of makeRound(unlocked(two), two, 5, VERBS[0])) assert.ok(q.de, q.se
 
 console.log("verbs ok");
 
-// Verbkarten: every form, no game needed. The first day brings ser, all six forms in order; the next day estar
+// Verbkarten: one card per verb, all of them there from the first day, no game needed
 {
   const now = Date.UTC(2026, 9, 17, 12), MIN = 6e4, DAY_MS = 864e5;
   const day = Math.floor((now - new Date(now).getTimezoneOffset() * MIN - 4 * 36e5) / DAY_MS);
-  assert.equal(verbsDue({}, now, day), VNEW);
-  assert.deepEqual([nextVerb({}, now, day).key, nextVerb({}, now, day).p], ["ser:0", 0]);
-  // answer every card Good until nothing is left today
-  const study = (cs, t, d) => { for (let it = nextVerb(cs, t, d); it; it = nextVerb(cs, t, d)) cs = { ...cs, [it.key]: schedule(cs[it.key], 3, t, d) }; return cs; };
-  let cs = study({}, now, day);
-  assert.deepEqual(Object.keys(cs), ALL.map((_, p) => "ser:" + p));
-  assert.ok(Object.values(cs).every(c => c.st === "review"));
-  assert.equal(verbsDue(cs, now, day), 0); // one verb a day
-  cs = study(cs, now + DAY_MS, day + 1);
-  assert.equal(Object.keys(cs).filter(k => k.startsWith("estar:")).length, 6);
-  assert.equal(Object.keys(cs).filter(k => k.startsWith("ser:") && cs[k].last === day + 1).length, 6); // ser came back too
-  // the goal: a backlog of reviews stops at VGOAL a day, and leaves no room for a new verb
-  const late = Object.fromEntries(VERBS.slice(0, 4).flatMap(v => ALL.map((_, p) => [key(v, p), { st: "review", ivl: 3, ease: 2.5, lapses: 0, due: day - 1, seen: 0 }])));
-  assert.equal(verbsDue(late, now, day), VGOAL);
-  // no two cards ask the same thing: "ich bin" says whether it is ser or estar
-  const fronts = VERBS.flatMap(v => ALL.map((_, p) => JSON.stringify(cardFront(v, p))));
-  assert.ok(VERBS.every(v => v.formsDe.length === ALL.length));
-  assert.equal(new Set(fronts).size, fronts.length);
-  // every form of every verb has a sentence, and it changes from day to day when there is more than one
-  for (const v of VERBS) for (const p of ALL.keys()) assert.ok(cardLine(v, p, day).de[p], key(v, p));
-  assert.notEqual(cardLine(VERBS[1], 4, day).es, cardLine(VERBS[1], 4, day + 1).es);
-  // and every card sentence has a text to voice
-  for (const v of VERBS) for (const p of ALL.keys()) for (const l of v.lines.filter(l => l.de[p])) assert.ok(texts.includes(fill(l, v.forms[p])));
+  // a round as VerbCards plays it: rate(id, times seen) for each card, a verb is through with anything but Nochmal
+  const round = (cs, t, d, rate = () => 3) => {
+    const passed = [], order = [];
+    for (let it = nextVerb(cs, passed, t, d); it; it = nextVerb(cs, passed, t, d)) {
+      order.push(it.v.id);
+      const r = rate(it.v.id, order.filter(x => x === it.v.id).length);
+      cs = { ...cs, [it.key]: schedule(cs[it.key], r, t, d) };
+      if (r > 1) passed.push(it.key);
+      assert.ok(order.length < 50);
+    }
+    return { cs, order };
+  };
+  const ids = VERBS.map(v => v.id);
+  const one = round({}, now, day);
+  assert.deepEqual(one.order, ids); // each verb once, in the wall's order
+  assert.deepEqual(Object.keys(one.cs), VERBS.map(cardKey));
+  // she can go through them again right away, and on any later day: never "done for today"
+  const two = round(one.cs, now + MIN, day);
+  assert.deepEqual([...two.order].sort(), [...ids].sort());
+  assert.ok(Object.values(two.cs).every(c => c.st === "review"));
+  // a missed verb comes back in the same round, after the others
+  const miss = round(two.cs, now + 2 * MIN, day, (id, n) => id === "tener" && n === 1 ? 1 : 3);
+  assert.equal(miss.order.length, VERBS.length + 1);
+  assert.equal(miss.order.at(-1), "tener");
+  // Angela's cards from when each form had its own: ser goes on from its first one, the other five never come up
+  const old = Object.fromEntries(ALL.map((_, p) => ["ser:" + p, { st: "review", ivl: 8, ease: 2.5, lapses: 0, due: p ? day : day + 8, seen: day - 9, last: day - 1 }]));
+  assert.deepEqual(round(old, now, day).order, [...ids.slice(1), "ser"]); // the new ones first, ser isn't due yet
+  assert.equal(round(old, now, day + 8).order[0], "ser");
+  // no two cards ask the same thing: "sein" says whether it is ser or estar
+  assert.deepEqual(cardFront(VERBS[0]), { de: "sein", hint: "was etwas ist" });
+  assert.deepEqual(cardFront(VERBS.find(v => v.id === "ir")), { de: "gehen, fahren", hint: undefined });
+  assert.equal(new Set(VERBS.map(v => JSON.stringify(cardFront(v)))).size, VERBS.length);
+  // every verb has all six forms on the back, each with an example of its own on any day, and a text to voice
+  for (const v of VERBS) {
+    assert.equal(v.forms.length, ALL.length);
+    for (let d = day; d < day + 12; d++) {
+      const ex = cardExamples(v, d);
+      assert.equal(ex.length, ALL.length);
+      ex.forEach((e, p) => assert.ok(e.de && texts.includes(e.es) && e.es.toLowerCase().includes(v.forms[p]), key(v, p)));
+      cardExamples(v, d + 1).forEach((e, p) => assert.notEqual(e.es, ex[p].es, key(v, p))); // another one the next day
+    }
+  }
 }
 console.log("verb cards ok");

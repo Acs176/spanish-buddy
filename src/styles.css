@@ -446,15 +446,19 @@ button.ticket:active:not(:disabled) { transform: translateY(2px) rotate(-.4deg);
 .face.front .german, .question .german { font-size: 28px; line-height: 1.2; }
 .face.front .pos { color: var(--red); font-style: italic; margin-top: 6px; }
 
-/* Verbkarten (VerbCards.jsx): the German form; on the back the Spanish one, the present and an example */
+/* Verbkarten (VerbCards.jsx): the back, the verb's whole present, large; the examples are an extra, small below it */
 .vc-table caption { padding-bottom: 4px; color: var(--muted); font: italic 16px ui-serif, "New York", Georgia, serif; }
-.vc-table { width: 100%; max-width: 280px; margin: 10px auto 0; border-collapse: collapse; font: 19px ui-serif, "New York", Georgia, serif; }
-.vc-table td { padding: 5px 10px; border-bottom: 1px dashed #d8ccb4; }
-.vc-table td:first-child { width: 45%; color: var(--muted); font-style: italic; }
+.vc-table { width: 100%; max-width: 280px; margin: 6px auto 0; border-collapse: collapse; font: 22px ui-serif, "New York", Georgia, serif; }
+.vc-table td { padding: 4px 10px; border-bottom: 1px dashed #d8ccb4; }
+.vc-table td:first-child { width: 45%; color: var(--muted); font-size: 18px; font-style: italic; }
 .vc-table td:last-child { font-weight: 700; }
 .vc-table tr { cursor: pointer; }
-.vc-table tr.on td { background: #f7e6c4; color: var(--red); }
 .vc-table tr:last-child td { border-bottom: 0; }
+.vc-examples { gap: 3px; padding-top: 8px; border-top: 1px solid #d8ccb4; margin-top: 6px; }
+.vc-examples li { align-items: center; }
+.vc-examples b { font-weight: 400; font-size: 14px; line-height: 1.2; }
+.vc-examples span { display: block; font-size: 13px; line-height: 1.2; }
+.vc-examples .speak { width: 24px; height: 24px; font-size: 12px; margin: 0; }
 .typed { display: flex; flex-direction: column; gap: 12px; }
 .typed input {
   width: 100%; box-sizing: border-box; padding: 14px; text-align: center; border: 2px solid var(--blue); border-radius: 8px;

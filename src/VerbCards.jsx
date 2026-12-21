@@ -1,84 +1,82 @@
 import { useEffect, useState } from "react";
 import { Duo, Orn, Speak, Top, speak } from "./App.jsx";
-import { ALL, VGOAL, cardFront, cardLine, fill, nextVerb, verbsDue } from "./verbs.js";
-import { doneToday, schedule, today, wait } from "./srs.js";
+import { ALL, cardExamples, cardFront, nextVerb } from "./verbs.js";
+import { schedule, today } from "./srs.js";
 import { play } from "./sound.js";
-import { get, set } from "./store.js";
+import { get, logVerbAnswer, set } from "./store.js";
 
-// Verbkarten: every form of every verb as a flashcard (verbs.js), apart from the word cards and with their own goal.
-// German to Spanish only, she has to recall the form. Front: "wir haben". Back: "tenemos", the verb's whole present, and an example.
+// Verbkarten: every verb as one flashcard (verbs.js), apart from the word cards. An offer, not a task: all verbs are there
+// at any time, and nothing on the screen counts what is left (no badge, no bar, no days under the buttons).
+// German to Spanish only, she has to recall the forms. Front: "haben". Back: "tener", its whole present, and small below it an example for each form.
 const load = () => get("verbCards", {});
-export const verbCardsDue = () => verbsDue(load());
 
 export default function VerbCards({ done }) {
   const [cards, setCards] = useState(load);
   const [it, setIt] = useState(() => nextVerb(load())); // the card on screen stays put while you look at it
-  const [answered, setAnswered] = useState(0);
+  const [passed, setPassed] = useState([]); // this round's verbs she is through with: any answer but Nochmal
   const [flipped, setFlipped] = useState(false);
   const [back, setBack] = useState(null); // keeps the old card on the back while it turns, so the next answer isn't spoiled
   const [mood, setMood] = useState("idle");
   const [day] = useState(today);
-  useEffect(() => { if (!it && answered) play("done"); }, [it, answered]);
-  const head = <Top done={done} progress={Math.min(1, doneToday(cards, day) / VGOAL)} />;
+  useEffect(() => { if (!it) play("done"); }, [it]);
 
   if (!it) return (
     <div className="screen center">
-      {head}
-      <Duo adrian="happy" angela="happy" say={!answered ? "Heute sind alle Verben geübt. ¡Hasta mañana!" : "¡Verbos hechos! ¡Hasta mañana!"} />
+      <Top done={done} />
+      <Duo adrian="happy" angela="happy" say="¡Olé! Das waren alle Verben." />
       <button className="btn primary" onClick={done}>Weiter</button>
     </div>
   );
 
-  const face = c => { const line = cardLine(c.v, c.p, day); return { ...c, front: cardFront(c.v, c.p), es: c.v.forms[c.p], example: fill(line, c.v.forms[c.p]), exampleDe: line.de[c.p] }; };
-  const f = face(it), b = back ?? f, now = Date.now(), card = cards[it.key];
+  const face = c => ({ ...c, front: cardFront(c.v), examples: cardExamples(c.v, day) });
+  const f = face(it), b = back ?? f;
   const answer = rating => {
-    const next = { ...cards, [it.key]: schedule(card, rating, now) };
+    const next = { ...cards, [it.key]: schedule(cards[it.key], rating) }, through = rating > 1 ? [...passed, it.key] : passed;
     set("verbCards", next);
+    logVerbAnswer({ verb: it.v.id, rating });
     setCards(next);
     if (rating !== 2) play(rating === 1 ? "wrong" : "right");
     setMood(["", "sad", "idle", "happy", "happy"][rating]);
     setFlipped(false);
-    setAnswered(n => n + 1);
-    setIt(nextVerb(next, now));
+    setPassed(through);
+    setIt(nextVerb(next, through));
     setTimeout(() => setMood("idle"), 700);
   };
 
   return (
     <div className="screen ride-screen">
-      {head}
+      <Top done={done} />
       <Duo angela={mood} size={64} />
-      <div className={`flip ${flipped ? "flipped" : ""}`} onClick={() => { if (!flipped) { setFlipped(true); setBack(f); speak(f.es); } }}>
+      <div className={`flip ${flipped ? "flipped" : ""}`} onClick={() => { if (!flipped) { setFlipped(true); setBack(f); speak(f.v.id); } }}>
         <div className="face front card">
-          <small>Wie sagt man auf Spanisch…?</small>
+          <small>Kannst du alle Formen auf Spanisch?</small>
           <h1>{f.front.de}</h1>
           {f.front.hint && <p className="pos">{f.front.hint}</p>}
           <Orn />
           <small>Tippen zum Umdrehen</small>
         </div>
         <div className="face back card">
-          <h2>{b.es} <Speak text={b.es} /></h2>
+          <h2>{b.v.id} <Speak text={b.v.id} /></h2>
           <Orn />
           <table className="vc-table">
-            <caption><b>{b.v.id}</b> · {b.v.de}</caption>
+            <caption>{b.v.de}</caption>
             <tbody>
               {ALL.map((who, p) => (
-                <tr key={who} className={p === b.p ? "on" : ""} onClick={e => { e.stopPropagation(); speak(b.v.forms[p]); }}>
+                <tr key={who} onClick={e => { e.stopPropagation(); speak(b.v.forms[p]); }}>
                   <td>{who}</td><td>{b.v.forms[p]}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <ul className="examples">
-            <li><Speak text={b.example} /><div><b>{b.example}</b><span>{b.exampleDe}</span></div></li>
+          <ul className="examples vc-examples">
+            {b.examples.map(e => <li key={e.es}><Speak text={e.es} /><div><b>{e.es}</b><span>{e.de}</span></div></li>)}
           </ul>
         </div>
       </div>
       {flipped && (
         <div className="row grades">
           {[["Nochmal", "bad"], ["Schwer", "hard"], ["Gut", "good"], ["Leicht", "easy"]].map(([label, cls], i) => (
-            <button key={cls} className={`btn ${cls}`} onClick={() => answer(i + 1)}>
-              {label}<small>{wait(schedule(card, i + 1, now), now)}</small>
-            </button>
+            <button key={cls} className={`btn ${cls}`} onClick={() => answer(i + 1)}>{label}</button>
           ))}
         </div>
       )}
